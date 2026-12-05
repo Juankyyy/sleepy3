@@ -190,17 +190,35 @@ funcionar bien de noche, con una sola mano y con el teléfono bloqueado o desblo
 |---|---|---|
 | Despierto, sin sesión previa, de día | Sleep | `No active session` |
 | Despierto, sin sesión previa, de noche | Sleep | `Tap Sleep when you turn off the lights` |
+| Esperando el inicio previsto | Cuenta regresiva + Slide to cancel en el deslizador | — |
 | Durmiendo | Duración en vivo + Slide to wake | `Sleeping since HH:MM` |
 | Despierto, con sesión previa | Sleep | `Last session: 7h 45m` |
 
-Home muestra una sola acción, siempre habilitada: el botón **Sleep** o el deslizamiento
-**Wake**. El controlador conserva sus propias guardas (`sleep()` no hace nada con una
-sesión abierta y `wake()` no hace nada sin ella) para los caminos que no pasan por Home,
+Home muestra una sola acción: **Sleep** o el deslizador, que cancela durante la espera
+y registra el despertar una vez iniciada la sesión.
+El controlador conserva sus propias guardas (`sleep()` no hace nada con una sesión
+abierta o pendiente y `wake()` no hace nada antes del inicio previsto) para los caminos que no pasan por Home,
 como el futuro widget.
 
 Reglas:
 
-- Un toque en **Sleep** abre una sesión con la hora actual y la persiste.
+- **Ajustes → Datos de sueño → Tiempo para dormirse**, debajo de **Fuente**, guarda
+  `sleep_start_delay_minutes` en `preferences`. Si falta o no se reconoce el valor se usa
+  **Sin espera**. Las opciones son 5, 10, 15 y 30 minutos; un cambio solo afecta a los
+  siguientes inicios. El botón **Start sleep** del recordatorio usa la misma preferencia.
+- **Sleep** persiste la fila abierta con `started_at_millis` igual a la hora actual más la
+  espera elegida. Las filas creadas con espera guardan `has_scheduled_start`; si esa
+  marca está presente y la hora aún es futura, el controlador la trata como un inicio
+  pendiente. Home muestra de inmediato el mismo deslizador: cuenta regresiva grande,
+  texto que indica cuándo comienza el registro y **Slide to cancel**. Completar el gesto
+  durante la espera elimina la fila sin crear historial y rearma el recordatorio.
+  Al vencer la espera, el mismo deslizador muestra la duración de sueño y **Slide to wake**;
+  un gesto iniciado para cancelar no se convierte en despertar. El recordatorio se pausa desde que se
+  programa el inicio. Al alcanzar la hora, el controlador activa la sesión en memoria;
+  al arrancar o volver a la app comprueba la misma hora guardada. Al activar limpia la
+  marca pendiente sin mover el inicio; no requiere una alarma del sistema. La duración, la meta, el historial y
+  Health Connect usan esa hora; la notificación muestra la espera y se actualiza al
+  pasar a activo si la app puede ejecutarse, o al volver a ella (ver §3.4.2).
 - Un deslizamiento en **Wake** que llegue al 80 % del recorrido y se suelte cierra la
   sesión abierta, calcula la duración y la persiste. El botón blanco de 104 dp viaja con
   el dedo y deja detrás un rastro `onPrimary` al 50 %. Si se suelta a partir del 80 %, el
@@ -244,7 +262,7 @@ Reglas:
   toque. Si no pasa, se muestra `Start time not saved` con el mensaje del error y la
   sesión sigue abierta. Sin diálogo (widget), Wake la descarta.
 - Si ya hay una sesión abierta, Sleep no hace nada.
-- Si no hay sesión abierta, Wake no hace nada.
+- Si no hay sesión activa, Wake no hace nada.
 - Una sesión cerrada con una hora anterior al inicio se recorta a duración cero y, por el
   mínimo de 10 minutos, se descarta en lugar de registrarse.
 - Wake con una duración entre 10 minutos y 23:59:59 se registra con normalidad.
@@ -677,6 +695,8 @@ Reglas:
     `WRITE_SLEEP`; si no está disponible, hay que actualizar Health Connect o se deniega
     el permiso, la fuente se queda en `Local` y un snackbar explica el motivo. Volver a
     `Local` guarda y recarga, pero no revoca permisos.
+  - `Time to fall asleep`, debajo de `Source`, muestra `No delay` o los minutos
+    elegidos. Abre un diálogo de selección única con `Cancel` / `Apply` (ver §3.1).
   - `Import` con apoyo `Download from Google Health to the local copy.`. Ejecuta la
     descarga de todas las sesiones de Health Connect. Pide el permiso de historial antes
     de descargar; si se deniega, baja solo los últimos 30 días y el resultado lo indica.
@@ -786,14 +806,20 @@ Reglas:
 
 #### 3.4.2 Notificación de sueño en curso
 
-- No es un recordatorio: es una notificación de estado que solo existe mientras hay una
-  sesión abierta. La pinta un puente Android (`SleepingNotificationBridge`) con un
+- Con el ajuste activado y permiso, el mismo id muestra una tarjeta silenciosa desde
+  el inicio de la espera. Android cuenta hacia atrás con el cronómetro nativo; la
+  tarjeta incluye la hora prevista según el formato de la app y abre Inicio sin
+  ofrecer **Wake** antes de tiempo. Cancelar la espera quita la tarjeta. Cuando
+  Flutter reconcilia el vencimiento, reemplaza la tarjeta por el estado activo.
+
+- No es un recordatorio: es una notificación de estado para una sesión pendiente o
+  activa. La pinta un puente Android (`SleepingNotificationBridge`) con un
   `RemoteViews` propio; el plugin local sigue gestionando el permiso y el recordatorio. Usa
   id fijo `1002` y canal propio `sleep_status`; no hay servidor ni se envía ningún dato.
-- La tarjeta usa `Notification.DecoratedCustomViewStyle` con una vista colapsada de 64 dp y
+- En el estado activo, la tarjeta usa `Notification.DecoratedCustomViewStyle` con una vista colapsada de 64 dp y
   una expandida: marca de Sleepy3 en un círculo claro, `Durmiendo`, un `Chronometer` grande
   y el objetivo. La cabecera del sistema muestra `En curso` y oculta el timestamp duplicado.
-- La tarjeta incluye una acción `Wake` / `Despertar` con su etiqueta localizada. Al tocarla
+- La tarjeta activa incluye una acción `Wake` / `Despertar` con su etiqueta localizada. Al tocarla
   se abre `Home` y se ejecuta el mismo flujo de Wake que el botón grande: una sesión normal
   se cierra con `SleepTrackingController`, con la copia local y la subida a Google Health
   del camino normal; una sesión fuera del rango registrable muestra el diálogo de sesión
@@ -810,16 +836,16 @@ Reglas:
   respeta el formato 12/24 y el idioma actuales. Si el objetivo cambia mientras hay una
   sesión abierta, la tarjeta se vuelve a publicar con el nuevo objetivo y su hora meta.
 - Si el `fontScale` del sistema supera 1.2 o el layout personalizado no se puede inflar, el
-  puente publica la notificación estándar con título y cuerpo; el estado nunca se pierde y
-  el texto sigue siendo legible.
+  puente publica la notificación estándar con título y cuerpo, más el cronómetro del
+  sistema para la espera.
 - Se muestra al pulsar Sleep, se restaura al arrancar o volver al primer plano si hay una
-  sesión abierta (por ejemplo, tras un crash) y se cancela al despertar o al descartar la
+  sesión activa o programada (por ejemplo, tras un crash) y se cancela al despertar o al descartar la
   sesión. También se vuelve a publicar si cambia la hora de inicio de la sesión abierta, el
   idioma o el formato horario.
 - La tarjeta `Sleep in progress` de Ajustes, con su interruptor, se guarda en
   `preferences` como `sleep_status_notification_enabled` (ausente = activado).
   Desactivarlo cancela la tarjeta al momento y evita publicarla; activarlo la muestra si
-  hay una sesión abierta.
+   hay una sesión activa o programada.
   Al activarlo se pide permiso si falta; una denegación deja el interruptor apagado y
   ofrece abrir los ajustes de Android. Es independiente del recordatorio nocturno.
 - En Android 13+ el permiso se pide al activar el interruptor o en el primer Sleep con la
@@ -1746,6 +1772,7 @@ splash.
 | `id` | INTEGER | PRIMARY KEY AUTOINCREMENT |
 | `started_at_millis` | INTEGER | Unix milliseconds, obligatorio |
 | `ended_at_millis` | INTEGER | Unix milliseconds, nullable |
+| `has_scheduled_start` | INTEGER | 0/1; la hora de inicio de la fila abierta viene de una cuenta regresiva |
 | `health_record_id` | TEXT | UUID de Health Connect; único cuando no es null |
 | `health_client_record_id` | TEXT | Id estable usado para actualizar el mismo registro |
 | `health_record_version` | INTEGER | Última versión enviada a Health Connect; por defecto 0 |
@@ -1755,7 +1782,7 @@ splash.
 | `origin` | TEXT | `local` o `healthConnect`; por defecto `local` |
 | `source_id` | TEXT | Paquete de la app que escribió una copia descargada; null en filas locales |
 
-- `schemaVersion = 6`.
+- `schemaVersion = 7`.
 - Base: `sleepy3.sqlite` en el directorio de documentos de la app.
 - La migración v2 → v3 añade `health_record_id`, `health_synced_at_millis`,
   `health_sync_skipped` y `origin`, con defaults y el índice único de `health_record_id`;
@@ -1770,6 +1797,8 @@ splash.
 - La migración v5 → v6 añade `health_sync_blocked` con valor 0. Las filas existentes
   siguen pendientes o sincronizadas como antes; solo una importación de historial marca
   filas bloqueadas.
+- La migración v6 → v7 añade `has_scheduled_start` con valor 0. Una sesión abierta
+  anterior sigue activa aunque un cambio de hora haya dejado su inicio en el futuro.
 - `health_client_record_id` es estable aunque cambien las horas: permite actualizar el
   mismo registro de Health Connect sin duplicarlo. `health_record_version` solo crece; un
   reintento usa la versión siguiente y `markUploadAttempt` la persiste antes de escribir.

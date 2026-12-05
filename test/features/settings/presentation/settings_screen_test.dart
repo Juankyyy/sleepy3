@@ -26,6 +26,7 @@ import 'package:sleepy3/features/settings/domain/app_language.dart';
 import 'package:sleepy3/features/settings/domain/app_theme_mode.dart';
 import 'package:sleepy3/features/settings/domain/app_time_format.dart';
 import 'package:sleepy3/features/settings/domain/app_version.dart';
+import 'package:sleepy3/features/settings/domain/sleep_start_delay.dart';
 import 'package:sleepy3/features/settings/presentation/settings_screen.dart';
 import 'package:sleepy3/features/settings/presentation/widgets/bento/bento_badge.dart';
 import 'package:sleepy3/features/settings/presentation/widgets/bento/bento_figure.dart';
@@ -258,6 +259,31 @@ void main() {
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('sleep data offers an opt-in start delay below the source', (
+    tester,
+  ) async {
+    final store = await pumpSettings(tester, textScale: 2);
+    await openSleepDataPage(tester);
+
+    const label = 'Time to fall asleep';
+    expect(find.text('No delay'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(label)).dy,
+      greaterThan(tester.getTopLeft(find.text('Source')).dy),
+    );
+    await tapLabel(tester, label);
+    await tapDialogLabel(tester, '10 minutes');
+    await tapDialogLabel(tester, 'Apply');
+    expect(store.sleepStartDelay, SleepStartDelay.ten);
+    expect(find.text('10 minutes'), findsOneWidget);
+
+    await tapLabel(tester, label);
+    await tapDialogLabel(tester, 'No delay');
+    await tapDialogLabel(tester, 'Apply');
+    expect(store.sleepStartDelay, SleepStartDelay.none);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('shows the settings bento', (tester) async {
     await pumpSettings(

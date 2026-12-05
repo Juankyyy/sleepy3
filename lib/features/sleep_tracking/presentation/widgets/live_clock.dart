@@ -12,9 +12,10 @@ import '../../application/sleep_tracking_controller.dart';
 /// the clock catches up as soon as the app resumes, instead of waking the CPU
 /// every second behind a locked screen.
 class LiveClock extends ConsumerStatefulWidget {
-  const LiveClock({super.key, required this.builder});
+  const LiveClock({super.key, required this.builder, this.onTick});
 
   final Widget Function(BuildContext context, DateTime now) builder;
+  final VoidCallback? onTick;
 
   @override
   ConsumerState<LiveClock> createState() => _LiveClockState();
@@ -61,6 +62,7 @@ class _LiveClockState extends ConsumerState<LiveClock>
   void _tick() {
     if (!mounted) return;
     final now = _readClock();
+    widget.onTick?.call();
     // A frozen test clock must not schedule a frame every second.
     if (now.millisecondsSinceEpoch ~/ 1000 ==
         _now.millisecondsSinceEpoch ~/ 1000) {

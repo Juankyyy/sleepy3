@@ -9,6 +9,7 @@ import 'package:sleepy3/features/settings/domain/app_language.dart';
 import 'package:sleepy3/features/settings/domain/app_theme_mode.dart';
 import 'package:sleepy3/features/settings/domain/app_time_format.dart';
 import 'package:sleepy3/features/settings/domain/settings_store.dart';
+import 'package:sleepy3/features/settings/domain/sleep_start_delay.dart';
 import 'package:sleepy3/features/sleep_tracking/domain/sleep_goal.dart';
 import 'package:sleepy3/features/stats/domain/stats_summary_option.dart';
 import 'package:sleepy3/features/updates/domain/update_prompt_preferences.dart';
@@ -180,6 +181,12 @@ class _ControlledSettingsStore implements SettingsStore {
 
   @override
   Future<void> saveSleepGoal(Duration goal) async {}
+
+  @override
+  Future<SleepStartDelay> loadSleepStartDelay() async => SleepStartDelay.none;
+
+  @override
+  Future<void> saveSleepStartDelay(SleepStartDelay delay) async {}
 
   @override
   Future<UpdatePromptPreferences> loadUpdatePromptPreferences() async =>

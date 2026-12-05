@@ -71,8 +71,20 @@ class DriftSleepSessionStore implements SleepSessionStore {
         .insert(
           SleepSessionsCompanion.insert(
             startedAtMillis: session.startedAt.millisecondsSinceEpoch,
+            hasScheduledStart: Value(session.hasScheduledStart),
           ),
         );
+  }
+
+  @override
+  Future<void> activateScheduledStart(DateTime startedAt) async {
+    await (_db.update(_db.sleepSessions)..where(
+          (row) =>
+              row.endedAtMillis.isNull() &
+              row.hasScheduledStart.equals(true) &
+              row.startedAtMillis.equals(startedAt.millisecondsSinceEpoch),
+        ))
+        .write(const SleepSessionsCompanion(hasScheduledStart: Value(false)));
   }
 
   @override
@@ -162,6 +174,7 @@ class DriftSleepSessionStore implements SleepSessionStore {
       )..where((t) => t.id.equals(latest.id))).write(
         SleepSessionsCompanion(
           endedAtMillis: Value(endedAt.millisecondsSinceEpoch),
+          hasScheduledStart: const Value(false),
         ),
       );
 
@@ -193,6 +206,7 @@ class DriftSleepSessionStore implements SleepSessionStore {
         )..where((t) => t.id.equals(openRow.id))).write(
           SleepSessionsCompanion(
             startedAtMillis: Value(startedAt.millisecondsSinceEpoch),
+            hasScheduledStart: const Value(false),
           ),
         );
     return updated > 0;
@@ -249,6 +263,7 @@ class DriftSleepSessionStore implements SleepSessionStore {
       healthRecordId: row.healthRecordId,
       healthClientRecordId: row.healthClientRecordId,
       sourceId: row.sourceId,
+      hasScheduledStart: row.hasScheduledStart,
     );
   }
 }

@@ -318,6 +318,7 @@ void main() {
 
       final row = await database.select(database.sleepSessions).getSingle();
       expect(row.healthSyncBlocked, isFalse);
+      expect(row.hasScheduledStart, isFalse);
       expect(row.origin, SleepSessionOrigin.local.storageValue);
     });
 

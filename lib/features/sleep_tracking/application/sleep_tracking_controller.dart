@@ -10,6 +10,7 @@ import '../../health/application/sleep_history_controller.dart';
 import '../../health/application/sleep_upload_service.dart';
 import '../../health/domain/health_record_identity.dart';
 import '../../health/domain/sleep_data_source.dart';
+import '../../settings/application/sleep_start_delay_controller.dart';
 import '../domain/session_edit.dart';
 import '../domain/sleep_session.dart';
 import 'sleep_session_edit_service.dart';
@@ -53,6 +54,7 @@ enum SleepWakeOutcome {
 class SleepTrackingState {
   const SleepTrackingState({
     this.openSession,
+    this.pendingSession,
     this.closedSessions = const [],
     this.historyStatus = SleepHistoryStatus.initial,
     this.historyError,
@@ -61,6 +63,9 @@ class SleepTrackingState {
   static const _unset = Object();
 
   final SleepSession? openSession;
+
+  /// An open row whose estimated start is still in the future.
+  final SleepSession? pendingSession;
 
   /// Every finished session from the selected source, oldest first.
   final List<SleepSession> closedSessions;
@@ -75,9 +80,11 @@ class SleepTrackingState {
       closedSessions.isEmpty ? null : closedSessions.last;
 
   bool get isSleeping => openSession != null;
+  bool get hasTrackingSession => isSleeping || pendingSession != null;
 
   SleepTrackingState copyWith({
     Object? openSession = _unset,
+    Object? pendingSession = _unset,
     List<SleepSession>? closedSessions,
     SleepHistoryStatus? historyStatus,
     Object? historyError = _unset,
@@ -86,6 +93,9 @@ class SleepTrackingState {
       openSession: identical(openSession, _unset)
           ? this.openSession
           : openSession as SleepSession?,
+      pendingSession: identical(pendingSession, _unset)
+          ? this.pendingSession
+          : pendingSession as SleepSession?,
       closedSessions: closedSessions ?? this.closedSessions,
       historyStatus: historyStatus ?? this.historyStatus,
       historyError: identical(historyError, _unset)
@@ -105,10 +115,13 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
   Future<void> _writeQueue = Future<void>.value();
   final SleepHistoryController _history = SleepHistoryController();
   Future<void> _historyFuture = Future<void>.value();
+  Timer? _pendingStartTimer;
+  bool _changingPendingSession = false;
 
   @override
   SleepTrackingState build() {
     final initial = ref.watch(initialSleepSnapshotProvider);
+    ref.onDispose(() => _pendingStartTimer?.cancel());
 
     // The source preference can change from Settings while this controller is
     // alive. Drop the old list immediately so a Local session is never shown
@@ -130,27 +143,108 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
       await _loadHistory();
     });
 
-    return SleepTrackingState(
-      openSession: initial.openSession,
-      historyStatus: SleepHistoryStatus.initial,
-    );
+    final restored = initial.openSession;
+    if (restored != null && restored.hasScheduledStart) {
+      if (restored.startedAt.isAfter(ref.read(sleepClockProvider)())) {
+        _schedulePendingStart(restored.startedAt);
+        return SleepTrackingState(pendingSession: restored);
+      }
+      _persistScheduledActivation(restored.startedAt);
+      return SleepTrackingState(
+        openSession: restored.retimeStart(restored.startedAt),
+      );
+    }
+    return SleepTrackingState(openSession: restored);
   }
 
   /// The load currently in flight, so tests and Retry can await it.
   Future<void> get historyLoad => _historyFuture;
 
   Future<void> sleep() async {
-    if (state.openSession != null) return;
+    if (state.hasTrackingSession || _changingPendingSession) return;
 
     final now = ref.read(sleepClockProvider)();
+    final delay = ref.read(sleepStartDelayProvider).duration;
+    final store = ref.read(sleepSessionStoreProvider);
+    if (delay != Duration.zero) {
+      final scheduledAt = DateTime.fromMillisecondsSinceEpoch(
+        now.add(delay).millisecondsSinceEpoch,
+        isUtc: now.isUtc,
+      );
+      final session = SleepSession(
+        startedAt: scheduledAt,
+        hasScheduledStart: true,
+      );
+      _changingPendingSession = true;
+      try {
+        await _enqueueAction(() => store.startSession(session));
+        if (ref.mounted) state = state.copyWith(pendingSession: session);
+      } finally {
+        _changingPendingSession = false;
+        if (ref.mounted) _reconcilePendingTimer();
+      }
+      return;
+    }
+
     final session = SleepSession(startedAt: now);
     state = state.copyWith(openSession: session);
 
-    final store = ref.read(sleepSessionStoreProvider);
     await _enqueueWrite(() => store.startSession(session));
   }
 
+  /// Activates the scheduled session without changing the stored start time.
+  void refreshPendingStart() {
+    final pending = state.pendingSession;
+    if (pending == null || _changingPendingSession) return;
+
+    if (pending.startedAt.isAfter(ref.read(sleepClockProvider)())) return;
+
+    _pendingStartTimer?.cancel();
+    _persistScheduledActivation(pending.startedAt);
+    state = state.copyWith(
+      openSession: pending.retimeStart(pending.startedAt),
+      pendingSession: null,
+    );
+  }
+
+  void _schedulePendingStart(DateTime startedAt) {
+    _pendingStartTimer?.cancel();
+    final remaining = startedAt.difference(ref.read(sleepClockProvider)());
+    _pendingStartTimer = Timer(remaining, _reconcilePendingTimer);
+  }
+
+  void _reconcilePendingTimer() {
+    if (_changingPendingSession) return;
+    refreshPendingStart();
+    final pending = state.pendingSession;
+    if (pending != null) _schedulePendingStart(pending.startedAt);
+  }
+
+  void _persistScheduledActivation(DateTime startedAt) {
+    final store = ref.read(sleepSessionStoreProvider);
+    unawaited(_enqueueWrite(() => store.activateScheduledStart(startedAt)));
+  }
+
+  /// Cancels only if the action reaches the controller before the deadline.
+  Future<bool> cancelPendingStart() async {
+    refreshPendingStart();
+    if (state.pendingSession == null || _changingPendingSession) return false;
+
+    _changingPendingSession = true;
+    try {
+      final store = ref.read(sleepSessionStoreProvider);
+      await _enqueueAction(store.discardOpenSession);
+      _pendingStartTimer?.cancel();
+      if (ref.mounted) state = state.copyWith(pendingSession: null);
+      return true;
+    } finally {
+      _changingPendingSession = false;
+      if (ref.mounted) _reconcilePendingTimer();
+    }
+  }
+
   Future<SleepWakeOutcome> wake() async {
+    refreshPendingStart();
     final open = state.openSession;
     if (open == null) return SleepWakeOutcome.closed;
 
@@ -218,7 +312,7 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
       draft: SessionEditDraft(startedAt: startedAt, endedAt: endedAt),
       now: now,
       otherClosedSessions: state.closedSessions,
-      openSession: state.openSession,
+      openSession: state.openSession ?? state.pendingSession,
     );
     if (errors.isNotEmpty) {
       return SleepSessionEditResult.failed(error: errors.first);
@@ -323,7 +417,7 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
     final otherClosedSessions = state.closedSessions
         .where((current) => !current.hasSameIdentityAs(session))
         .toList(growable: false);
-    final openSession = state.openSession;
+    final openSession = state.openSession ?? state.pendingSession;
 
     final result = await _enqueueAction(
       () => ref

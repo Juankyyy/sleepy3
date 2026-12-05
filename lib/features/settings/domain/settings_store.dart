@@ -6,6 +6,7 @@ import '../../updates/domain/update_prompt_preferences.dart';
 import 'app_language.dart';
 import 'app_theme_mode.dart';
 import 'app_time_format.dart';
+import 'sleep_start_delay.dart';
 
 /// Persists user preferences that are not part of a sleep session.
 abstract interface class SettingsStore {
@@ -57,6 +58,10 @@ abstract interface class SettingsStore {
   Future<Duration> loadSleepGoal();
 
   Future<void> saveSleepGoal(Duration goal);
+
+  Future<SleepStartDelay> loadSleepStartDelay();
+
+  Future<void> saveSleepStartDelay(SleepStartDelay delay);
 
   /// The per-version decisions for the automatic update prompt.
   Future<UpdatePromptPreferences> loadUpdatePromptPreferences();

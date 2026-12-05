@@ -78,8 +78,10 @@ class _SleepingNotificationCardState
     if (!mounted) return;
     setState(() => _busy = false);
 
+    final tracking = ref.read(sleepTrackingControllerProvider);
     await controller.sync(
-      openSession: ref.read(sleepTrackingControllerProvider).openSession,
+      openSession: tracking.openSession,
+      pendingSession: tracking.pendingSession,
     );
   }
 

@@ -15,6 +15,7 @@ import 'features/reminders/domain/sleep_reminder.dart';
 import 'features/settings/application/app_version_provider.dart';
 import 'features/settings/application/language_controller.dart';
 import 'features/settings/application/sleep_goal_controller.dart';
+import 'features/settings/application/sleep_start_delay_controller.dart';
 import 'features/settings/application/theme_mode_controller.dart';
 import 'features/settings/application/time_format_controller.dart';
 import 'features/settings/data/android_app_night_mode.dart';
@@ -24,6 +25,7 @@ import 'features/settings/domain/app_theme_mode.dart';
 import 'features/settings/domain/app_time_format.dart';
 import 'features/settings/domain/app_version.dart';
 import 'features/settings/domain/settings_store.dart';
+import 'features/settings/domain/sleep_start_delay.dart';
 import 'features/sleep_tracking/application/sleep_tracking_controller.dart';
 import 'features/sleep_tracking/application/sleeping_notification_enabled_controller.dart';
 import 'features/sleep_tracking/data/drift_sleep_session_store.dart';
@@ -57,6 +59,7 @@ Future<void> main() async {
   );
   final statsSummaryOption = await _loadStatsSummaryOption(settingsStore);
   final sleepGoal = await _loadSleepGoal(settingsStore);
+  final sleepStartDelay = await _loadSleepStartDelay(settingsStore);
   final updatePromptPreferences = await _loadUpdatePromptPreferences(
     settingsStore,
   );
@@ -83,6 +86,7 @@ Future<void> main() async {
         ),
         initialStatsSummaryOptionProvider.overrideWithValue(statsSummaryOption),
         initialSleepGoalProvider.overrideWithValue(sleepGoal),
+        initialSleepStartDelayProvider.overrideWithValue(sleepStartDelay),
         initialUpdatePromptPreferencesProvider.overrideWithValue(
           updatePromptPreferences,
         ),
@@ -235,6 +239,17 @@ Future<Duration> _loadSleepGoal(SettingsStore store) async {
   } catch (error, stackTrace) {
     debugPrint('Sleepy3: could not load the sleep goal: $error\n$stackTrace');
     return defaultSleepGoal;
+  }
+}
+
+Future<SleepStartDelay> _loadSleepStartDelay(SettingsStore store) async {
+  try {
+    return await store.loadSleepStartDelay();
+  } catch (error, stackTrace) {
+    debugPrint(
+      'Sleepy3: could not load the sleep start delay: $error\n$stackTrace',
+    );
+    return SleepStartDelay.none;
   }
 }
 

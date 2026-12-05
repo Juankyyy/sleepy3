@@ -45,6 +45,7 @@ class _SleepHomeScreenState extends ConsumerState<SleepHomeScreen> {
       if (ref.read(notificationWakeRequestProvider.notifier).take()) {
         _pendingWake = true;
       }
+      _showReminderStartFailure();
       unawaited(_handlePendingWake());
     });
   }
@@ -59,7 +60,11 @@ class _SleepHomeScreenState extends ConsumerState<SleepHomeScreen> {
     });
     ref.listen(splashCompletedProvider, (previous, completed) {
       if (!completed) return;
+      _showReminderStartFailure();
       unawaited(_handlePendingWake());
+    });
+    ref.listen(sleepStartFailureProvider, (_, failed) {
+      if (failed) _showReminderStartFailure();
     });
 
     final state = ref.watch(sleepTrackingControllerProvider);
@@ -72,6 +77,7 @@ class _SleepHomeScreenState extends ConsumerState<SleepHomeScreen> {
       // M3 compact layout margin.
       padding: const EdgeInsets.all(16),
       child: LiveClock(
+        onTick: controller.refreshPendingStart,
         builder: (context, now) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -109,10 +115,25 @@ class _SleepHomeScreenState extends ConsumerState<SleepHomeScreen> {
                               isSleeping: state.isSleeping,
                               sleepDuration: open == null
                                   ? null
+                                  : now.isBefore(open.startedAt)
+                                  ? Duration.zero
                                   : now.difference(open.startedAt),
-                              onSleep: () => unawaited(controller.sleep()),
-                              onWake: (onSaving) =>
-                                  _wake(context, ref, state, now, onSaving),
+                              onSleep: () => unawaited(_changeSleepStart()),
+                              // The first pending frame can precede the next
+                              // LiveClock tick, so read the clock directly.
+                              pendingRemaining: state.pendingSession?.startedAt
+                                  .difference(ref.read(sleepClockProvider)()),
+                              onCancelPending: state.pendingSession == null
+                                  ? null
+                                  : () =>
+                                        _changeSleepStart(cancelPending: true),
+                              onWake: (onSaving) => _wake(
+                                context,
+                                ref,
+                                ref.read(sleepTrackingControllerProvider),
+                                ref.read(sleepClockProvider)(),
+                                onSaving,
+                              ),
                             ),
                             // 16dp between the action and the summary.
                             const SizedBox(height: 16),
@@ -136,6 +157,38 @@ class _SleepHomeScreenState extends ConsumerState<SleepHomeScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _changeSleepStart({bool cancelPending = false}) async {
+    final controller = ref.read(sleepTrackingControllerProvider.notifier);
+    try {
+      if (cancelPending) {
+        await controller.cancelPendingStart();
+      } else {
+        await controller.sleep();
+      }
+    } catch (error, stackTrace) {
+      debugPrint(
+        'Sleepy3: could not change the sleep start: $error\n$stackTrace',
+      );
+      if (!mounted) return;
+      _showStartError(
+        cancelPending
+            ? context.l10n.cancelSleepStartFailed
+            : context.l10n.sleepStartFailed,
+      );
+    }
+  }
+
+  void _showReminderStartFailure() {
+    if (!ref.read(splashCompletedProvider)) return;
+    if (!ref.read(sleepStartFailureProvider.notifier).take()) return;
+    _showStartError(context.l10n.sleepStartFailed);
+  }
+
+  void _showStartError(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   /// Runs the notification Wake when the splash is gone and a session is open.
@@ -346,6 +399,8 @@ class _SleepHomeScreenState extends ConsumerState<SleepHomeScreen> {
   ) {
     final l10n = context.l10n;
     final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
+
+    if (state.pendingSession != null) return '';
 
     final open = state.openSession;
     if (open != null) {

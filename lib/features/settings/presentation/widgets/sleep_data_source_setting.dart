@@ -10,9 +10,11 @@ import '../../../health/application/sleep_data_source_controller.dart';
 import '../../../health/domain/sleep_data_source.dart';
 import '../../../health/presentation/sleep_copy_dialogs.dart';
 import '../../../health/presentation/sleep_data_source_text.dart';
+import '../../application/sleep_start_delay_controller.dart';
+import '../../domain/sleep_start_delay.dart';
 import 'settings_list.dart';
 
-/// The `Sleep data` source and download rows and the source dialog.
+/// The first group in `Sleep data`: source, sleep delay and import.
 class SleepDataSourceSetting extends ConsumerWidget {
   const SleepDataSourceSetting({super.key, required this.source});
 
@@ -22,13 +24,17 @@ class SleepDataSourceSetting extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final showLeading = showSettingsLeadingIcons(context);
+    final delay = ref.watch(sleepStartDelayProvider);
 
     return SettingsList(
       onTap: (index) {
-        if (index == 0) {
-          _chooseSource(context, ref);
-        } else {
-          showSleepCopyFlow(context, ref, SleepCopyAction.downloadAll);
+        switch (index) {
+          case 0:
+            _chooseSource(context, ref);
+          case 1:
+            _chooseStartDelay(context, ref, delay);
+          case 2:
+            showSleepCopyFlow(context, ref, SleepCopyAction.downloadAll);
         }
       },
       children: [
@@ -36,6 +42,12 @@ class SleepDataSourceSetting extends ConsumerWidget {
           leading: showLeading ? const Icon(M3EIcons.storage_outlined) : null,
           headline: l10n.source,
           supportingText: l10n.sleepDataSourceLabel(source),
+          trailing: const Icon(M3EIcons.chevron_right),
+        ),
+        M3EListItem(
+          leading: showLeading ? const Icon(M3EIcons.timer_outlined) : null,
+          headline: l10n.sleepStartDelay,
+          supportingText: _startDelayLabel(l10n, delay),
           trailing: const Icon(M3EIcons.chevron_right),
         ),
         M3EListItem(
@@ -49,6 +61,42 @@ class SleepDataSourceSetting extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _chooseStartDelay(
+    BuildContext context,
+    WidgetRef ref,
+    SleepStartDelay current,
+  ) async {
+    final l10n = context.l10n;
+    final options = [
+      for (final delay in SleepStartDelay.values) _startDelayLabel(l10n, delay),
+    ];
+    final selected = await M3EDialog.showSelectionScreen(
+      context,
+      title: l10n.sleepStartDelay,
+      options: options,
+      initialSelection: [options[current.index]],
+      cancelLabel: l10n.cancel,
+      confirmLabel: l10n.apply,
+    );
+    if (!context.mounted || selected == null) return;
+
+    final delay = SleepStartDelay.values[options.indexOf(selected.single)];
+    if (delay == current) return;
+    final saved = await ref
+        .read(sleepStartDelayProvider.notifier)
+        .select(delay);
+    if (!context.mounted || saved) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.sleepStartDelaySaveFailed)),
+    );
+  }
+
+  String _startDelayLabel(AppLocalizations l10n, SleepStartDelay delay) =>
+      delay == SleepStartDelay.none
+      ? l10n.noSleepStartDelay
+      : l10n.spokenDurationMinutes(delay.minutes);
 
   Future<void> _chooseSource(BuildContext context, WidgetRef ref) async {
     final target = await M3EDialog.show<SleepDataSource>(

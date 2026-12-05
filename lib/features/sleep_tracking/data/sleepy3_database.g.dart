@@ -44,6 +44,21 @@ class $SleepSessionsTable extends SleepSessions
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _hasScheduledStartMeta = const VerificationMeta(
+    'hasScheduledStart',
+  );
+  @override
+  late final GeneratedColumn<bool> hasScheduledStart = GeneratedColumn<bool>(
+    'has_scheduled_start',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("has_scheduled_start" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _healthRecordIdMeta = const VerificationMeta(
     'healthRecordId',
   );
@@ -143,6 +158,7 @@ class $SleepSessionsTable extends SleepSessions
     id,
     startedAtMillis,
     endedAtMillis,
+    hasScheduledStart,
     healthRecordId,
     healthClientRecordId,
     healthRecordVersion,
@@ -184,6 +200,15 @@ class $SleepSessionsTable extends SleepSessions
         endedAtMillis.isAcceptableOrUnknown(
           data['ended_at_millis']!,
           _endedAtMillisMeta,
+        ),
+      );
+    }
+    if (data.containsKey('has_scheduled_start')) {
+      context.handle(
+        _hasScheduledStartMeta,
+        hasScheduledStart.isAcceptableOrUnknown(
+          data['has_scheduled_start']!,
+          _hasScheduledStartMeta,
         ),
       );
     }
@@ -274,6 +299,10 @@ class $SleepSessionsTable extends SleepSessions
         DriftSqlType.int,
         data['${effectivePrefix}ended_at_millis'],
       ),
+      hasScheduledStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}has_scheduled_start'],
+      )!,
       healthRecordId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}health_record_id'],
@@ -320,6 +349,9 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
   final int startedAtMillis;
   final int? endedAtMillis;
 
+  /// Distinguishes a delayed start from older open rows after a clock change.
+  final bool hasScheduledStart;
+
   /// Health Connect UUID once the record is uploaded or downloaded.
   final String? healthRecordId;
 
@@ -359,6 +391,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
     required this.id,
     required this.startedAtMillis,
     this.endedAtMillis,
+    required this.hasScheduledStart,
     this.healthRecordId,
     this.healthClientRecordId,
     required this.healthRecordVersion,
@@ -376,6 +409,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
     if (!nullToAbsent || endedAtMillis != null) {
       map['ended_at_millis'] = Variable<int>(endedAtMillis);
     }
+    map['has_scheduled_start'] = Variable<bool>(hasScheduledStart);
     if (!nullToAbsent || healthRecordId != null) {
       map['health_record_id'] = Variable<String>(healthRecordId);
     }
@@ -402,6 +436,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
       endedAtMillis: endedAtMillis == null && nullToAbsent
           ? const Value.absent()
           : Value(endedAtMillis),
+      hasScheduledStart: Value(hasScheduledStart),
       healthRecordId: healthRecordId == null && nullToAbsent
           ? const Value.absent()
           : Value(healthRecordId),
@@ -430,6 +465,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
       id: serializer.fromJson<int>(json['id']),
       startedAtMillis: serializer.fromJson<int>(json['startedAtMillis']),
       endedAtMillis: serializer.fromJson<int?>(json['endedAtMillis']),
+      hasScheduledStart: serializer.fromJson<bool>(json['hasScheduledStart']),
       healthRecordId: serializer.fromJson<String?>(json['healthRecordId']),
       healthClientRecordId: serializer.fromJson<String?>(
         json['healthClientRecordId'],
@@ -453,6 +489,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
       'id': serializer.toJson<int>(id),
       'startedAtMillis': serializer.toJson<int>(startedAtMillis),
       'endedAtMillis': serializer.toJson<int?>(endedAtMillis),
+      'hasScheduledStart': serializer.toJson<bool>(hasScheduledStart),
       'healthRecordId': serializer.toJson<String?>(healthRecordId),
       'healthClientRecordId': serializer.toJson<String?>(healthClientRecordId),
       'healthRecordVersion': serializer.toJson<int>(healthRecordVersion),
@@ -468,6 +505,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
     int? id,
     int? startedAtMillis,
     Value<int?> endedAtMillis = const Value.absent(),
+    bool? hasScheduledStart,
     Value<String?> healthRecordId = const Value.absent(),
     Value<String?> healthClientRecordId = const Value.absent(),
     int? healthRecordVersion,
@@ -482,6 +520,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
     endedAtMillis: endedAtMillis.present
         ? endedAtMillis.value
         : this.endedAtMillis,
+    hasScheduledStart: hasScheduledStart ?? this.hasScheduledStart,
     healthRecordId: healthRecordId.present
         ? healthRecordId.value
         : this.healthRecordId,
@@ -506,6 +545,9 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
       endedAtMillis: data.endedAtMillis.present
           ? data.endedAtMillis.value
           : this.endedAtMillis,
+      hasScheduledStart: data.hasScheduledStart.present
+          ? data.hasScheduledStart.value
+          : this.hasScheduledStart,
       healthRecordId: data.healthRecordId.present
           ? data.healthRecordId.value
           : this.healthRecordId,
@@ -535,6 +577,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
           ..write('id: $id, ')
           ..write('startedAtMillis: $startedAtMillis, ')
           ..write('endedAtMillis: $endedAtMillis, ')
+          ..write('hasScheduledStart: $hasScheduledStart, ')
           ..write('healthRecordId: $healthRecordId, ')
           ..write('healthClientRecordId: $healthClientRecordId, ')
           ..write('healthRecordVersion: $healthRecordVersion, ')
@@ -552,6 +595,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
     id,
     startedAtMillis,
     endedAtMillis,
+    hasScheduledStart,
     healthRecordId,
     healthClientRecordId,
     healthRecordVersion,
@@ -568,6 +612,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
           other.id == this.id &&
           other.startedAtMillis == this.startedAtMillis &&
           other.endedAtMillis == this.endedAtMillis &&
+          other.hasScheduledStart == this.hasScheduledStart &&
           other.healthRecordId == this.healthRecordId &&
           other.healthClientRecordId == this.healthClientRecordId &&
           other.healthRecordVersion == this.healthRecordVersion &&
@@ -582,6 +627,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
   final Value<int> id;
   final Value<int> startedAtMillis;
   final Value<int?> endedAtMillis;
+  final Value<bool> hasScheduledStart;
   final Value<String?> healthRecordId;
   final Value<String?> healthClientRecordId;
   final Value<int> healthRecordVersion;
@@ -594,6 +640,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
     this.id = const Value.absent(),
     this.startedAtMillis = const Value.absent(),
     this.endedAtMillis = const Value.absent(),
+    this.hasScheduledStart = const Value.absent(),
     this.healthRecordId = const Value.absent(),
     this.healthClientRecordId = const Value.absent(),
     this.healthRecordVersion = const Value.absent(),
@@ -607,6 +654,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
     this.id = const Value.absent(),
     required int startedAtMillis,
     this.endedAtMillis = const Value.absent(),
+    this.hasScheduledStart = const Value.absent(),
     this.healthRecordId = const Value.absent(),
     this.healthClientRecordId = const Value.absent(),
     this.healthRecordVersion = const Value.absent(),
@@ -620,6 +668,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
     Expression<int>? id,
     Expression<int>? startedAtMillis,
     Expression<int>? endedAtMillis,
+    Expression<bool>? hasScheduledStart,
     Expression<String>? healthRecordId,
     Expression<String>? healthClientRecordId,
     Expression<int>? healthRecordVersion,
@@ -633,6 +682,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
       if (id != null) 'id': id,
       if (startedAtMillis != null) 'started_at_millis': startedAtMillis,
       if (endedAtMillis != null) 'ended_at_millis': endedAtMillis,
+      if (hasScheduledStart != null) 'has_scheduled_start': hasScheduledStart,
       if (healthRecordId != null) 'health_record_id': healthRecordId,
       if (healthClientRecordId != null)
         'health_client_record_id': healthClientRecordId,
@@ -651,6 +701,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
     Value<int>? id,
     Value<int>? startedAtMillis,
     Value<int?>? endedAtMillis,
+    Value<bool>? hasScheduledStart,
     Value<String?>? healthRecordId,
     Value<String?>? healthClientRecordId,
     Value<int>? healthRecordVersion,
@@ -664,6 +715,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
       id: id ?? this.id,
       startedAtMillis: startedAtMillis ?? this.startedAtMillis,
       endedAtMillis: endedAtMillis ?? this.endedAtMillis,
+      hasScheduledStart: hasScheduledStart ?? this.hasScheduledStart,
       healthRecordId: healthRecordId ?? this.healthRecordId,
       healthClientRecordId: healthClientRecordId ?? this.healthClientRecordId,
       healthRecordVersion: healthRecordVersion ?? this.healthRecordVersion,
@@ -686,6 +738,9 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
     }
     if (endedAtMillis.present) {
       map['ended_at_millis'] = Variable<int>(endedAtMillis.value);
+    }
+    if (hasScheduledStart.present) {
+      map['has_scheduled_start'] = Variable<bool>(hasScheduledStart.value);
     }
     if (healthRecordId.present) {
       map['health_record_id'] = Variable<String>(healthRecordId.value);
@@ -724,6 +779,7 @@ class SleepSessionsCompanion extends UpdateCompanion<SleepSessionRow> {
           ..write('id: $id, ')
           ..write('startedAtMillis: $startedAtMillis, ')
           ..write('endedAtMillis: $endedAtMillis, ')
+          ..write('hasScheduledStart: $hasScheduledStart, ')
           ..write('healthRecordId: $healthRecordId, ')
           ..write('healthClientRecordId: $healthClientRecordId, ')
           ..write('healthRecordVersion: $healthRecordVersion, ')
@@ -987,6 +1043,7 @@ typedef $$SleepSessionsTableCreateCompanionBuilder =
       Value<int> id,
       required int startedAtMillis,
       Value<int?> endedAtMillis,
+      Value<bool> hasScheduledStart,
       Value<String?> healthRecordId,
       Value<String?> healthClientRecordId,
       Value<int> healthRecordVersion,
@@ -1001,6 +1058,7 @@ typedef $$SleepSessionsTableUpdateCompanionBuilder =
       Value<int> id,
       Value<int> startedAtMillis,
       Value<int?> endedAtMillis,
+      Value<bool> hasScheduledStart,
       Value<String?> healthRecordId,
       Value<String?> healthClientRecordId,
       Value<int> healthRecordVersion,
@@ -1032,6 +1090,11 @@ class $$SleepSessionsTableFilterComposer
 
   ColumnFilters<int> get endedAtMillis => $composableBuilder(
     column: $table.endedAtMillis,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hasScheduledStart => $composableBuilder(
+    column: $table.hasScheduledStart,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1100,6 +1163,11 @@ class $$SleepSessionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get hasScheduledStart => $composableBuilder(
+    column: $table.hasScheduledStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get healthRecordId => $composableBuilder(
     column: $table.healthRecordId,
     builder: (column) => ColumnOrderings(column),
@@ -1160,6 +1228,11 @@ class $$SleepSessionsTableAnnotationComposer
 
   GeneratedColumn<int> get endedAtMillis => $composableBuilder(
     column: $table.endedAtMillis,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get hasScheduledStart => $composableBuilder(
+    column: $table.hasScheduledStart,
     builder: (column) => column,
   );
 
@@ -1240,6 +1313,7 @@ class $$SleepSessionsTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<int> startedAtMillis = const Value.absent(),
                 Value<int?> endedAtMillis = const Value.absent(),
+                Value<bool> hasScheduledStart = const Value.absent(),
                 Value<String?> healthRecordId = const Value.absent(),
                 Value<String?> healthClientRecordId = const Value.absent(),
                 Value<int> healthRecordVersion = const Value.absent(),
@@ -1252,6 +1326,7 @@ class $$SleepSessionsTableTableManager
                 id: id,
                 startedAtMillis: startedAtMillis,
                 endedAtMillis: endedAtMillis,
+                hasScheduledStart: hasScheduledStart,
                 healthRecordId: healthRecordId,
                 healthClientRecordId: healthClientRecordId,
                 healthRecordVersion: healthRecordVersion,
@@ -1266,6 +1341,7 @@ class $$SleepSessionsTableTableManager
                 Value<int> id = const Value.absent(),
                 required int startedAtMillis,
                 Value<int?> endedAtMillis = const Value.absent(),
+                Value<bool> hasScheduledStart = const Value.absent(),
                 Value<String?> healthRecordId = const Value.absent(),
                 Value<String?> healthClientRecordId = const Value.absent(),
                 Value<int> healthRecordVersion = const Value.absent(),
@@ -1278,6 +1354,7 @@ class $$SleepSessionsTableTableManager
                 id: id,
                 startedAtMillis: startedAtMillis,
                 endedAtMillis: endedAtMillis,
+                hasScheduledStart: hasScheduledStart,
                 healthRecordId: healthRecordId,
                 healthClientRecordId: healthClientRecordId,
                 healthRecordVersion: healthRecordVersion,

@@ -39,6 +39,32 @@ void main() {
   });
 
   test(
+    'activation preserves the scheduled timestamp and clears the flag',
+    () async {
+      final startedAt = DateTime(2026, 10, 20, 22, 40);
+      await store.startSession(
+        SleepSession(startedAt: startedAt, hasScheduledStart: true),
+      );
+
+      final restored = await DriftSleepSessionStore(database).loadOpenSession();
+      expect(restored?.startedAt, startedAt);
+      expect(restored?.hasScheduledStart, isTrue);
+      expect(await store.loadClosedSessions(), isEmpty);
+
+      await store.activateScheduledStart(startedAt);
+      final active = await DriftSleepSessionStore(database).loadOpenSession();
+      expect(active?.startedAt, startedAt);
+      expect(active?.hasScheduledStart, isFalse);
+
+      await store.finishOpenSession(startedAt.add(const Duration(hours: 8)));
+      final session = (await store.loadClosedSessions()).single;
+      expect(session.startedAt, startedAt);
+      expect(session.hasScheduledStart, isFalse);
+      expect(session.duration, const Duration(hours: 8));
+    },
+  );
+
+  test(
     'inserts a closed local session with its Health Connect identity',
     () async {
       final startedAt = DateTime(2026, 10, 20, 23);

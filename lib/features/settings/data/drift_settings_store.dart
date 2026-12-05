@@ -8,6 +8,7 @@ import '../domain/app_language.dart';
 import '../domain/app_theme_mode.dart';
 import '../domain/app_time_format.dart';
 import '../domain/settings_store.dart';
+import '../domain/sleep_start_delay.dart';
 
 /// Stores settings in the app's single Drift database.
 class DriftSettingsStore implements SettingsStore {
@@ -27,6 +28,7 @@ class DriftSettingsStore implements SettingsStore {
       'sleep_status_notification_enabled';
   static const _statsSummaryOptionKey = 'stats_summary_option';
   static const _sleepGoalMinutesKey = 'sleep_goal_minutes';
+  static const _sleepStartDelayKey = 'sleep_start_delay_minutes';
   static const _updateDismissedVersionKey = 'update_prompt_dismissed_version';
   static const _updateSnoozedVersionKey = 'update_prompt_snoozed_version';
   static const _updateSnoozedUntilKey = 'update_prompt_snoozed_until';
@@ -128,6 +130,16 @@ class DriftSettingsStore implements SettingsStore {
   @override
   Future<void> saveSleepGoal(Duration goal) {
     return _write(_sleepGoalMinutesKey, goal.inMinutes.toString());
+  }
+
+  @override
+  Future<SleepStartDelay> loadSleepStartDelay() async {
+    return SleepStartDelay.fromStorageValue(await _read(_sleepStartDelayKey));
+  }
+
+  @override
+  Future<void> saveSleepStartDelay(SleepStartDelay delay) {
+    return _write(_sleepStartDelayKey, delay.minutes.toString());
   }
 
   @override

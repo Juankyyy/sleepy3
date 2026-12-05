@@ -6,6 +6,7 @@ import 'package:sleepy3/features/settings/data/drift_settings_store.dart';
 import 'package:sleepy3/features/settings/domain/app_language.dart';
 import 'package:sleepy3/features/settings/domain/app_theme_mode.dart';
 import 'package:sleepy3/features/settings/domain/app_time_format.dart';
+import 'package:sleepy3/features/settings/domain/sleep_start_delay.dart';
 import 'package:sleepy3/features/stats/domain/stats_summary_option.dart';
 import 'package:sleepy3/features/sleep_tracking/data/drift_sleep_session_store.dart';
 import 'package:sleepy3/features/sleep_tracking/data/sleepy3_database.dart';
@@ -29,6 +30,20 @@ void main() {
     test('defaults to system on an empty database', () async {
       expect(await store.loadThemeMode(), AppThemeMode.system);
     });
+
+    test(
+      'sleep start delay defaults to off and persists each choice',
+      () async {
+        expect(await store.loadSleepStartDelay(), SleepStartDelay.none);
+        for (final delay in SleepStartDelay.values.reversed) {
+          await store.saveSleepStartDelay(delay);
+          expect(
+            await DriftSettingsStore(database).loadSleepStartDelay(),
+            delay,
+          );
+        }
+      },
+    );
 
     test('round-trips every theme mode', () async {
       for (final mode in AppThemeMode.values) {

@@ -70,7 +70,7 @@ class HomeClock extends StatelessWidget {
               ],
             ),
             child: Text(
-              sessionLine,
+                sessionLine.isEmpty ? '\u00a0' : sessionLine,
               key: ValueKey<String>(sessionLine),
               textAlign: TextAlign.center,
               style: theme.typography.emphasized.bodyMedium.copyWith(

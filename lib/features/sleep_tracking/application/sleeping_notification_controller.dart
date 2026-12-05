@@ -12,10 +12,11 @@ import '../domain/sleep_session.dart';
 import '../domain/sleeping_notification_presenter.dart';
 import 'sleeping_notification_enabled_controller.dart';
 import 'sleeping_notification_providers.dart';
+import 'sleep_tracking_providers.dart';
 
 export 'sleeping_notification_providers.dart';
 
-/// Owns the ongoing notification shown while a sleep session is active.
+/// Owns the ongoing notification for pending and active sleep sessions.
 ///
 /// The session start is handed to Android as the notification's chronometer
 /// base, so the elapsed time keeps counting even when the app process is gone.
@@ -27,12 +28,13 @@ class SleepingNotificationController {
   final Ref _ref;
   Future<void> _queue = Future<void>.value();
 
-  /// Shows or cancels the notification for [openSession].
+  /// Shows the current session or cancels the notification if none exists.
   ///
   /// [allowPermissionPrompt] is true only when the user just started a sleep;
   /// app launches and resumes never open the system dialog.
   Future<void> sync({
     required SleepSession? openSession,
+    SleepSession? pendingSession,
     bool allowPermissionPrompt = false,
   }) {
     final result = Completer<void>();
@@ -40,6 +42,7 @@ class SleepingNotificationController {
       try {
         await _syncNow(
           openSession: openSession,
+          pendingSession: pendingSession,
           allowPermissionPrompt: allowPermissionPrompt,
         );
       } catch (error, stackTrace) {
@@ -56,6 +59,7 @@ class SleepingNotificationController {
 
   Future<void> _syncNow({
     required SleepSession? openSession,
+    required SleepSession? pendingSession,
     required bool allowPermissionPrompt,
   }) async {
     final presenter = _ref.read(sleepingNotificationPresenterProvider);
@@ -65,7 +69,8 @@ class SleepingNotificationController {
       return;
     }
 
-    if (openSession == null) {
+    final session = openSession ?? pendingSession;
+    if (session == null) {
       await presenter.cancel();
       return;
     }
@@ -75,9 +80,13 @@ class SleepingNotificationController {
       if (!await _askForPermission(presenter)) return;
     }
 
+    final startedAt = session.startedAt;
+    final countDown =
+        openSession == null &&
+        startedAt.isAfter(_ref.read(sleepClockProvider)());
     await presenter.show(
-      startedAt: openSession.startedAt,
-      copy: _copy(openSession.startedAt),
+      startedAt: startedAt,
+      copy: _copy(startedAt, countDown: countDown),
     );
   }
 
@@ -142,25 +151,33 @@ class SleepingNotificationController {
     return granted;
   }
 
-  SleepingNotificationCopy _copy(DateTime startedAt) {
+  SleepingNotificationCopy _copy(
+    DateTime startedAt, {
+    required bool countDown,
+  }) {
     final l10n = lookupAppLocalizations(
       _ref.read(languageControllerProvider).locale,
     );
     final timeFormat = _ref.read(timeFormatControllerProvider);
     final goal = _ref.read(sleepGoalProvider);
-    final goalEnd = startedAt.add(goal);
+    final displayedTime = formatSessionTime(
+      countDown ? startedAt : startedAt.add(goal),
+      use24HourFormat: timeFormat.uses24HourFormat,
+      localeName: l10n.localeName,
+    );
     return SleepingNotificationCopy(
-      title: l10n.sleepingNotificationTitle,
-      body: l10n.sleepingNotificationBody(
-        l10n.formatGoalDelta(goal),
-        formatSessionTime(
-          goalEnd,
-          use24HourFormat: timeFormat.uses24HourFormat,
-          localeName: l10n.localeName,
-        ),
-      ),
+      countDown: countDown,
+      title: countDown
+          ? l10n.pendingSleepNotificationTitle
+          : l10n.sleepingNotificationTitle,
+      body: countDown
+          ? l10n.pendingSleepNotificationBody(displayedTime)
+          : l10n.sleepingNotificationBody(
+              l10n.formatGoalDelta(goal),
+              displayedTime,
+            ),
       ongoingLabel: l10n.sleepingNotificationOngoing,
-      wakeActionLabel: l10n.wakeAction,
+      wakeActionLabel: countDown ? '' : l10n.wakeAction,
       channelName: l10n.sleepingNotificationChannelName,
       channelDescription: l10n.sleepingNotificationChannelDescription,
     );

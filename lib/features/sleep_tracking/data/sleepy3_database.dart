@@ -21,6 +21,10 @@ class SleepSessions extends Table {
   IntColumn get startedAtMillis => integer()();
   IntColumn get endedAtMillis => integer().nullable()();
 
+  /// Distinguishes a delayed start from older open rows after a clock change.
+  BoolColumn get hasScheduledStart =>
+      boolean().withDefault(const Constant(false))();
+
   /// Health Connect UUID once the record is uploaded or downloaded.
   TextColumn get healthRecordId => text().nullable()();
 
@@ -80,7 +84,7 @@ class Sleepy3Database extends _$Sleepy3Database {
   Sleepy3Database.forTesting(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -127,6 +131,9 @@ class Sleepy3Database extends _$Sleepy3Database {
       // the automatic retry; the explicit Add action clears the flag.
       if (from < 6) {
         await m.addColumn(sleepSessions, sleepSessions.healthSyncBlocked);
+      }
+      if (from < 7) {
+        await m.addColumn(sleepSessions, sleepSessions.hasScheduledStart);
       }
     },
   );

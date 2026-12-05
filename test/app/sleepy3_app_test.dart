@@ -13,11 +13,13 @@ import 'package:sleepy3/core/theme/sleepy3_theme.dart';
 import 'package:sleepy3/features/health/application/health_connect_gateway_provider.dart';
 import 'package:sleepy3/features/health/application/health_sync_store_provider.dart';
 import 'package:sleepy3/features/settings/application/language_controller.dart';
+import 'package:sleepy3/features/settings/application/sleep_start_delay_controller.dart';
 import 'package:sleepy3/features/settings/application/theme_mode_controller.dart';
 import 'package:sleepy3/features/settings/application/time_format_controller.dart';
 import 'package:sleepy3/features/settings/domain/app_language.dart';
 import 'package:sleepy3/features/settings/domain/app_theme_mode.dart';
 import 'package:sleepy3/features/settings/domain/app_time_format.dart';
+import 'package:sleepy3/features/settings/domain/sleep_start_delay.dart';
 import 'package:sleepy3/features/sleep_tracking/application/sleep_tracking_controller.dart';
 import 'package:sleepy3/features/sleep_tracking/application/sleeping_notification_controller.dart';
 import 'package:sleepy3/features/sleep_tracking/domain/sleep_session.dart';
@@ -35,6 +37,7 @@ void main() {
     required Brightness platformBrightness,
     AppTimeFormat timeFormat = AppTimeFormat.twelveHour,
     AppLanguage language = AppLanguage.english,
+    SleepStartDelay delay = SleepStartDelay.none,
     DateTime Function()? clock,
     FakeSleepingNotificationPresenter? sleepingNotificationPresenter,
     FakeSleepSessionStore? sleepSessionStore,
@@ -76,6 +79,7 @@ void main() {
           initialThemeModeProvider.overrideWithValue(mode),
           initialTimeFormatProvider.overrideWithValue(timeFormat),
           initialLanguageProvider.overrideWithValue(language),
+          initialSleepStartDelayProvider.overrideWithValue(delay),
         ],
         child: Sleepy3App(
           splashStartSignal: splashStartSignal ?? Future<void>.value(),
@@ -329,6 +333,154 @@ void main() {
 
     expect(presenter.cancels, greaterThanOrEqualTo(2));
   });
+
+  testWidgets('Home shows the countdown and can cancel without saving', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 10, 20, 22, 30);
+    final sessions = FakeSleepSessionStore();
+    final presenter = FakeSleepingNotificationPresenter();
+    await pumpApp(
+      tester,
+      mode: AppThemeMode.light,
+      platformBrightness: Brightness.light,
+      delay: SleepStartDelay.ten,
+      clock: () => now,
+      sleepSessionStore: sessions,
+      sleepingNotificationPresenter: presenter,
+    );
+
+    // The start tap sees a newer timestamp than the last Home clock tick.
+    now = now.add(const Duration(milliseconds: 1200));
+    await tester.tap(find.text('Sleep'));
+    await tester.pump();
+    final slide = find.byKey(const Key('track-action-slide'));
+    expect(
+      find.descendant(of: slide, matching: find.text('10:00')),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: slide, matching: find.text('Until tracking starts')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: slide, matching: find.text('Slide to cancel')),
+      findsOneWidget,
+    );
+    expect(presenter.shown.last.copy.countDown, isTrue);
+    final cancelsBeforeGesture = presenter.cancels;
+
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.descendant(of: slide, matching: find.text('09:59')),
+      findsOneWidget,
+    );
+
+    await tester.drag(slide, const Offset(24, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Slide to cancel'), findsOneWidget);
+
+    await tester.dragFrom(
+      tester.getTopLeft(slide) + const Offset(36, 68),
+      const Offset(260, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Sleep'), findsOneWidget);
+    expect(await sessions.loadOpenSession(), isNull);
+    expect(await sessions.loadClosedSessions(), isEmpty);
+    expect(presenter.cancels, greaterThan(cancelsBeforeGesture));
+    expect(presenter.events.last, 'cancel');
+  });
+
+  testWidgets('the reminder delay uses the scheduled start on resume', (
+    tester,
+  ) async {
+    var now = DateTime(2026, 10, 20, 22, 30);
+    final scheduledAt = now.add(const Duration(minutes: 10));
+    final sessionStore = FakeSleepSessionStore();
+    final presenter = FakeSleepingNotificationPresenter();
+    final platform = FakeNotificationPlatform();
+    await pumpApp(
+      tester,
+      mode: AppThemeMode.light,
+      platformBrightness: Brightness.light,
+      delay: SleepStartDelay.ten,
+      clock: () => now,
+      sleepSessionStore: sessionStore,
+      sleepingNotificationPresenter: presenter,
+      localNotifications: platform.build(),
+    );
+
+    platform.emit(
+      const NotificationResponse(
+        notificationResponseType:
+            NotificationResponseType.selectedNotificationAction,
+        id: 1001,
+        actionId: startSleepNotificationActionId,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('10:00'), findsOneWidget);
+    expect(sessionStore.starts.single.startedAt, scheduledAt);
+    final pendingCard = presenter.shown.last;
+    expect(pendingCard.startedAt, scheduledAt);
+    expect(pendingCard.copy.countDown, isTrue);
+    expect(pendingCard.copy.title, 'Tracking starts in');
+    expect(pendingCard.copy.body, 'Starts at 10:40 PM');
+    expect(pendingCard.copy.wakeActionLabel, isEmpty);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = now.add(const Duration(minutes: 20));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Sleeping since 10:40 PM'), findsOneWidget);
+    expect(presenter.shown.last.startedAt, scheduledAt);
+    expect(presenter.shown.last.copy.countDown, isFalse);
+    expect(presenter.shown.last.copy.wakeActionLabel, 'Wake');
+    expect(presenter.shown.last.copy.body, 'Goal 8h · until 6:40 AM');
+  });
+
+  for (final moveBeforeDeadline in [false, true]) {
+    testWidgets('a cancel gesture cannot wake after the deadline '
+        '(moving before deadline: $moveBeforeDeadline)', (tester) async {
+      var now = DateTime(2026, 10, 20, 22, 30);
+      final scheduledAt = now.add(const Duration(minutes: 10));
+      final sessionStore = FakeSleepSessionStore();
+      await pumpApp(
+        tester,
+        mode: AppThemeMode.light,
+        platformBrightness: Brightness.light,
+        delay: SleepStartDelay.ten,
+        clock: () => now,
+        sleepSessionStore: sessionStore,
+      );
+      await tester.tap(find.text('Sleep'));
+      await tester.pumpAndSettle();
+      expect(find.text('Slide to cancel'), findsOneWidget);
+
+      final slide = find.byKey(const Key('track-action-slide'));
+      final gesture = await tester.startGesture(
+        tester.getTopLeft(slide) + const Offset(36, 68),
+      );
+      if (moveBeforeDeadline) await gesture.moveBy(const Offset(70, 0));
+
+      now = now.add(const Duration(minutes: 11));
+      await tester.pump(const Duration(seconds: 1));
+      await gesture.moveBy(const Offset(250, 0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Slide to cancel'), findsNothing);
+      expect(find.text('Slide to wake'), findsOneWidget);
+      expect(find.text('Sleep too short'), findsNothing);
+      expect(find.text('Sleeping since 10:40 PM'), findsOneWidget);
+      final active = await sessionStore.loadOpenSession();
+      expect(active?.startedAt, scheduledAt);
+      expect(active?.hasScheduledStart, isFalse);
+    });
+  }
 
   testWidgets('the reminder Start sleep action opens a session', (
     tester,

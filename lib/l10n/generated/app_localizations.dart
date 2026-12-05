@@ -284,6 +284,18 @@ abstract class AppLocalizations {
   /// **'Sleeping'**
   String get sleepingNotificationTitle;
 
+  /// No description provided for @pendingSleepNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking starts in'**
+  String get pendingSleepNotificationTitle;
+
+  /// No description provided for @pendingSleepNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts at {time}'**
+  String pendingSleepNotificationBody(String time);
+
   /// No description provided for @sleepingNotificationBody.
   ///
   /// In en, this message translates to:
@@ -601,6 +613,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Source'**
   String get source;
+
+  /// No description provided for @sleepStartDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to fall asleep'**
+  String get sleepStartDelay;
+
+  /// No description provided for @noSleepStartDelay.
+  ///
+  /// In en, this message translates to:
+  /// **'No delay'**
+  String get noSleepStartDelay;
+
+  /// No description provided for @sleepStartDelaySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the sleep start delay.'**
+  String get sleepStartDelaySaveFailed;
+
+  /// No description provided for @sleepStartsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking starts in {countdown}'**
+  String sleepStartsIn(String countdown);
+
+  /// No description provided for @untilSleepStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Until tracking starts'**
+  String get untilSleepStart;
+
+  /// No description provided for @slideToCancelSleepStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to cancel'**
+  String get slideToCancelSleepStart;
+
+  /// No description provided for @slideToCancelSleepStartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide the circle to the right, or double tap to cancel.'**
+  String get slideToCancelSleepStartHint;
+
+  /// No description provided for @sleepStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t schedule the session. Try again.'**
+  String get sleepStartFailed;
+
+  /// No description provided for @cancelSleepStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t cancel the scheduled session. Try again.'**
+  String get cancelSleepStartFailed;
 
   /// No description provided for @import.
   ///

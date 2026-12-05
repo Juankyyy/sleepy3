@@ -110,6 +110,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepingNotificationTitle => 'Sleeping';
 
   @override
+  String get pendingSleepNotificationTitle => 'Tracking starts in';
+
+  @override
+  String pendingSleepNotificationBody(String time) {
+    return 'Starts at $time';
+  }
+
+  @override
   String sleepingNotificationBody(String goal, String time) {
     return 'Goal $goal · until $time';
   }
@@ -286,6 +294,38 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get source => 'Source';
+
+  @override
+  String get sleepStartDelay => 'Time to fall asleep';
+
+  @override
+  String get noSleepStartDelay => 'No delay';
+
+  @override
+  String get sleepStartDelaySaveFailed =>
+      'Couldn\'t save the sleep start delay.';
+
+  @override
+  String sleepStartsIn(String countdown) {
+    return 'Tracking starts in $countdown';
+  }
+
+  @override
+  String get untilSleepStart => 'Until tracking starts';
+
+  @override
+  String get slideToCancelSleepStart => 'Slide to cancel';
+
+  @override
+  String get slideToCancelSleepStartHint =>
+      'Slide the circle to the right, or double tap to cancel.';
+
+  @override
+  String get sleepStartFailed => 'Couldn\'t schedule the session. Try again.';
+
+  @override
+  String get cancelSleepStartFailed =>
+      'Couldn\'t cancel the scheduled session. Try again.';
 
   @override
   String get import => 'Import';

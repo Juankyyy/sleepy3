@@ -87,18 +87,27 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
     if (!mounted) return;
 
     final state = ref.read(sleepTrackingControllerProvider);
-    if (state.isSleeping) return;
-    await ref.read(sleepTrackingControllerProvider.notifier).sleep();
+    if (state.hasTrackingSession) return;
+    try {
+      await ref.read(sleepTrackingControllerProvider.notifier).sleep();
+    } catch (error, stackTrace) {
+      debugPrint('Sleepy3: could not schedule sleep: $error\n$stackTrace');
+      if (mounted) {
+        ref.read(sleepStartFailureProvider.notifier).report();
+      }
+      return;
+    }
     if (!mounted) return;
     // The action can arrive before the first build installs the state
     // listeners, so update both notifications explicitly as well.
-    await _syncSleepReminder(isSleeping: true);
+    await _syncSleepReminder();
     await _syncSleepingNotification(allowPermissionPrompt: true);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref.read(sleepTrackingControllerProvider.notifier).refreshPendingStart();
       unawaited(_retryPendingUploads());
       unawaited(_syncSleepReminder());
       unawaited(_syncSleepingNotification());
@@ -109,13 +118,14 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
   ///
   /// A sleeping session pauses it; app start, resume and a language change
   /// re-arm it with the current copy.
-  Future<void> _syncSleepReminder({bool? isSleeping}) async {
+  Future<void> _syncSleepReminder() async {
     if (!mounted) return;
-    final sleeping =
-        isSleeping ?? ref.read(sleepTrackingControllerProvider).isSleeping;
+    final tracking = ref
+        .read(sleepTrackingControllerProvider)
+        .hasTrackingSession;
     await ref
         .read(sleepReminderControllerProvider.notifier)
-        .sync(isSleeping: sleeping);
+        .sync(isSleeping: tracking);
   }
 
   /// Keeps the ongoing sleep notification in sync with the open session.
@@ -126,11 +136,12 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
     bool allowPermissionPrompt = false,
   }) async {
     if (!mounted) return;
-    final openSession = ref.read(sleepTrackingControllerProvider).openSession;
+    final tracking = ref.read(sleepTrackingControllerProvider);
     await ref
         .read(sleepingNotificationControllerProvider)
         .sync(
-          openSession: openSession,
+          openSession: tracking.openSession,
+          pendingSession: tracking.pendingSession,
           allowPermissionPrompt: allowPermissionPrompt,
         );
   }
@@ -215,27 +226,31 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
     // A sleep session pauses the reminder; waking or changing the language
     // re-arms it from the root so the feature stays independent from the
     // Sleep/Wake controller.
-    ref.listen(sleepTrackingControllerProvider.select((s) => s.isSleeping), (
-      previous,
-      isSleeping,
-    ) {
-      if (previous == isSleeping) return;
-      unawaited(_syncSleepReminder(isSleeping: isSleeping));
-    });
+    ref.listen(
+      sleepTrackingControllerProvider.select((s) => s.hasTrackingSession),
+      (previous, tracking) {
+        if (previous == tracking) return;
+        unawaited(_syncSleepReminder());
+      },
+    );
 
     // A new open session updates the sleep notification; the transition from
     // awake to sleeping is the only path allowed to ask for permission.
-    ref.listen(sleepTrackingControllerProvider.select((s) => s.openSession), (
-      previous,
-      next,
-    ) {
-      if (previous == next) return;
-      unawaited(
-        _syncSleepingNotification(
-          allowPermissionPrompt: previous == null && next != null,
-        ),
-      );
-    });
+    ref.listen(
+      sleepTrackingControllerProvider.select(
+        (s) => (open: s.openSession, pending: s.pendingSession),
+      ),
+      (previous, next) {
+        unawaited(
+          _syncSleepingNotification(
+            allowPermissionPrompt:
+                previous?.open == null &&
+                previous?.pending == null &&
+                (next.open != null || next.pending != null),
+          ),
+        );
+      },
+    );
     ref.listen(languageControllerProvider, (previous, next) {
       if (previous == next) return;
       unawaited(_syncSleepReminder());

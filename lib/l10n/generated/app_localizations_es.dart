@@ -110,6 +110,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sleepingNotificationTitle => 'Durmiendo';
 
   @override
+  String get pendingSleepNotificationTitle => 'La sesión empieza en';
+
+  @override
+  String pendingSleepNotificationBody(String time) {
+    return 'Inicio previsto: $time';
+  }
+
+  @override
   String sleepingNotificationBody(String goal, String time) {
     return 'Objetivo $goal · hasta las $time';
   }
@@ -290,6 +298,39 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get source => 'Fuente';
+
+  @override
+  String get sleepStartDelay => 'Tiempo para dormirse';
+
+  @override
+  String get noSleepStartDelay => 'Sin espera';
+
+  @override
+  String get sleepStartDelaySaveFailed =>
+      'No se pudo guardar el tiempo para dormirse.';
+
+  @override
+  String sleepStartsIn(String countdown) {
+    return 'El registro empieza en $countdown';
+  }
+
+  @override
+  String get untilSleepStart => 'Para que empiece la sesión';
+
+  @override
+  String get slideToCancelSleepStart => 'Desliza para cancelar';
+
+  @override
+  String get slideToCancelSleepStartHint =>
+      'Desliza el círculo a la derecha o toca dos veces para cancelar.';
+
+  @override
+  String get sleepStartFailed =>
+      'No se pudo programar la sesión. Inténtalo de nuevo.';
+
+  @override
+  String get cancelSleepStartFailed =>
+      'No se pudo cancelar el inicio de la sesión. Inténtalo de nuevo.';
 
   @override
   String get import => 'Importar';

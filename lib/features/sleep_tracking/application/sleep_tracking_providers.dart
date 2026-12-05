@@ -21,3 +21,21 @@ final sleepSessionStoreProvider = Provider<SleepSessionStore>((ref) {
 final initialSleepSnapshotProvider = Provider<SleepSnapshot>(
   (ref) => SleepSnapshot.empty,
 );
+
+/// Delivers a failed start from a reminder action to Home.
+final sleepStartFailureProvider = NotifierProvider<SleepStartFailure, bool>(
+  SleepStartFailure.new,
+);
+
+class SleepStartFailure extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void report() => state = true;
+
+  bool take() {
+    final pending = state;
+    if (pending) state = false;
+    return pending;
+  }
+}

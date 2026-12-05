@@ -49,6 +49,7 @@ class NativeSleepingNotificationPresenter
   }) {
     return _channel.invokeMethod<void>('show', {
       'startedAtMillis': startedAt.millisecondsSinceEpoch,
+      'countDown': copy.countDown,
       'title': copy.title,
       'body': copy.body,
       'ongoingLabel': copy.ongoingLabel,

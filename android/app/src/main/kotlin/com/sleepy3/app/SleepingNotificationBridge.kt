@@ -93,6 +93,7 @@ class SleepingNotificationBridge(private val context: Context) {
     private fun show(call: MethodCall) {
         val startedAtMillis = call.argument<Long>("startedAtMillis")
             ?: throw IllegalArgumentException("startedAtMillis is required")
+        val countDown = call.argument<Boolean>("countDown") == true
         val title = call.argument<String>("title").orEmpty()
         val body = call.argument<String>("body").orEmpty()
         val ongoingLabel = call.argument<String>("ongoingLabel").orEmpty()
@@ -141,8 +142,8 @@ class SleepingNotificationBridge(private val context: Context) {
                     context.packageName,
                     R.layout.notification_sleeping_big,
                 )
-                setCustomContent(collapsed, startedAtMillis, title, body)
-                setCustomContent(expanded, startedAtMillis, title, body)
+                setCustomContent(collapsed, startedAtMillis, title, body, countDown)
+                setCustomContent(expanded, startedAtMillis, title, body, countDown)
                 builder
                     .setStyle(Notification.DecoratedCustomViewStyle())
                     .setCustomContentView(collapsed)
@@ -150,12 +151,12 @@ class SleepingNotificationBridge(private val context: Context) {
             } catch (_: Exception) {
                 // The status matters more than the custom card: keep the
                 // standard layout if a custom view cannot be inflated.
-                useStandardBody(builder, body)
+                useStandardBody(builder, body, startedAtMillis, countDown)
             }
         } else {
             // The custom card stops fitting its 64dp collapsed height at
             // large font scales; the system layout remains readable.
-            useStandardBody(builder, body)
+            useStandardBody(builder, body, startedAtMillis, countDown)
         }
 
         context.getSystemService(NotificationManager::class.java)
@@ -167,19 +168,35 @@ class SleepingNotificationBridge(private val context: Context) {
         startedAtMillis: Long,
         title: String,
         body: String,
+        countDown: Boolean,
     ) {
         views.setTextViewText(R.id.notification_sleeping_title, title)
         views.setTextViewText(R.id.notification_sleeping_body, body)
+        val timeUntilStart = startedAtMillis - System.currentTimeMillis()
+        val base = SystemClock.elapsedRealtime() +
+            if (countDown) timeUntilStart else timeUntilStart.coerceAtMost(0L)
         views.setChronometer(
             R.id.notification_sleeping_chronometer,
-            chronometerBase(startedAtMillis),
+            base,
             null,
             true,
         )
+        views.setChronometerCountDown(R.id.notification_sleeping_chronometer, countDown)
     }
 
-    private fun useStandardBody(builder: Notification.Builder, body: String) {
+    private fun useStandardBody(
+        builder: Notification.Builder,
+        body: String,
+        startedAtMillis: Long,
+        countDown: Boolean,
+    ) {
         builder.setStyle(Notification.BigTextStyle().bigText(body))
+        if (countDown) {
+            builder.setWhen(startedAtMillis)
+                .setShowWhen(true)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
     }
 
     private fun createChannel(name: String, description: String) {
@@ -223,16 +240,6 @@ class SleepingNotificationBridge(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-    }
-
-    /**
-     * Converts the wall-clock session start to the elapsed-realtime base that
-     * Chronometer expects, so reopening the app mid-session does not reset it.
-     */
-    private fun chronometerBase(startedAtMillis: Long): Long {
-        val elapsedSinceStart = (System.currentTimeMillis() - startedAtMillis)
-            .coerceAtLeast(0L)
-        return SystemClock.elapsedRealtime() - elapsedSinceStart
     }
 
     companion object {

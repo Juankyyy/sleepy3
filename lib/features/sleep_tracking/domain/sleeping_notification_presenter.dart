@@ -10,10 +10,12 @@ class SleepingNotificationCopy {
     required this.wakeActionLabel,
     required this.channelName,
     required this.channelDescription,
+    this.countDown = false,
   });
 
   final String title;
   final String body;
+  final bool countDown;
 
   /// A short header label such as `En curso` that explains why the card stays.
   final String ongoingLabel;
@@ -25,7 +27,7 @@ class SleepingNotificationCopy {
   final String channelDescription;
 }
 
-/// Publishes the ongoing notification shown while a sleep session is active.
+/// Publishes the ongoing notification for pending and active sleep sessions.
 ///
 /// Implementations are platform-backed; tests use a fake so permission and
 /// display outcomes can be controlled.

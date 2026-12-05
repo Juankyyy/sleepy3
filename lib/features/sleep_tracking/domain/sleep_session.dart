@@ -14,8 +14,8 @@ const Duration maximumRecordableSleep = Duration(hours: 24);
 
 /// One sleep session.
 ///
-/// A session starts when the user taps "Sleep" and ends when they tap
-/// "Wake". An open session has no [endedAt] yet.
+/// A tracked session starts at the estimated sleep time and ends when the
+/// user wakes. An open session has no [endedAt] yet.
 ///
 /// Sessions read from Health Connect carry the record identity and the app
 /// that wrote it. Rows stored in Drift carry [localId] instead, so the session
@@ -29,10 +29,14 @@ class SleepSession {
     this.healthRecordId,
     this.healthClientRecordId,
     this.sourceId,
+    this.hasScheduledStart = false,
   });
 
   final DateTime startedAt;
   final DateTime? endedAt;
+
+  /// Whether [startedAt] was set by a countdown for this open session.
+  final bool hasScheduledStart;
 
   /// Drift row id when a local copy of this session exists.
   ///
@@ -112,6 +116,7 @@ class SleepSession {
       healthRecordId: healthRecordId,
       healthClientRecordId: healthClientRecordId,
       sourceId: sourceId,
+      hasScheduledStart: hasScheduledStart,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:sleepy3/features/settings/domain/app_language.dart';
 import 'package:sleepy3/features/settings/domain/app_theme_mode.dart';
 import 'package:sleepy3/features/settings/domain/app_time_format.dart';
 import 'package:sleepy3/features/settings/domain/settings_store.dart';
+import 'package:sleepy3/features/settings/domain/sleep_start_delay.dart';
 import 'package:sleepy3/features/sleep_tracking/domain/sleep_goal.dart';
 import 'package:sleepy3/features/stats/domain/stats_summary_option.dart';
 import 'package:sleepy3/features/updates/domain/update_prompt_preferences.dart';
@@ -32,6 +33,7 @@ class FakeSettingsStore implements SettingsStore {
   bool sleepingNotificationEnabled;
   StatsSummaryOption statsSummaryOption;
   Duration sleepGoal;
+  SleepStartDelay sleepStartDelay = SleepStartDelay.none;
   UpdatePromptPreferences updatePromptPreferences;
   bool failWrites;
   int loads = 0;
@@ -163,6 +165,15 @@ class FakeSettingsStore implements SettingsStore {
   Future<Duration> loadSleepGoal() async {
     sleepGoalLoads++;
     return sleepGoal;
+  }
+
+  @override
+  Future<SleepStartDelay> loadSleepStartDelay() async => sleepStartDelay;
+
+  @override
+  Future<void> saveSleepStartDelay(SleepStartDelay value) async {
+    if (failWrites) throw StateError('write failed');
+    sleepStartDelay = value;
   }
 
   @override

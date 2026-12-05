@@ -41,6 +41,9 @@ abstract interface class SleepSessionStore {
 
   Future<void> startSession(SleepSession session);
 
+  /// Marks a scheduled open row as active without changing its start time.
+  Future<void> activateScheduledStart(DateTime startedAt);
+
   /// Inserts a closed session started in Sleepy3 and returns it with its Drift
   /// row id.
   ///

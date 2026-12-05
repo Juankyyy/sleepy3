@@ -34,7 +34,7 @@ TextStyle _slideHintStyle(M3EThemeData theme) =>
 /// The single primary action on Home.
 ///
 /// Home shows only the action that fits the current state: Sleep while awake
-/// and the Wake slide while a session is open. The previous layout showed both
+/// and the same slide while a session is pending or open. The previous layout showed both
 /// and disabled the invalid one; a single visible action removes that choice.
 ///
 /// From M3: the Sleep button is a filled `M3EButton` XL (136 dp, 40 dp leading
@@ -70,10 +70,14 @@ class TrackActionButton extends StatefulWidget {
     required this.onSleep,
     required this.onWake,
     this.sleepDuration,
+    this.pendingRemaining,
+    this.onCancelPending,
   }) : assert(
          !isSleeping || sleepDuration != null,
          'sleepDuration is required while a session is open',
-       );
+       ),
+       assert((pendingRemaining == null) == (onCancelPending == null)),
+       assert(!isSleeping || pendingRemaining == null);
 
   /// How long the Sleep/Wake switch and the shape morph take.
   static const swapDuration = Duration(milliseconds: 350);
@@ -98,6 +102,10 @@ class TrackActionButton extends StatefulWidget {
 
   final bool isSleeping;
   final VoidCallback onSleep;
+  final Duration? pendingRemaining;
+  final Future<void> Function()? onCancelPending;
+
+  bool get _showsSlide => isSleeping || pendingRemaining != null;
 
   /// Closes the session after the user completes the slide.
   ///
@@ -191,7 +199,7 @@ class _TrackActionButtonState extends State<TrackActionButton>
     if (widget.sleepDuration != null) {
       _lastSleepDuration = widget.sleepDuration;
     }
-    if (widget.isSleeping == oldWidget.isSleeping) return;
+    if (widget._showsSlide == oldWidget._showsSlide) return;
 
     // The pressed shape belongs to the awake action only. Clearing it here
     // lets the surface continue from 16 dp straight into the 68 dp pill.
@@ -203,7 +211,7 @@ class _TrackActionButtonState extends State<TrackActionButton>
       setState(() => _acceptingTaps = true);
     });
 
-    if (widget.isSleeping) {
+    if (widget._showsSlide) {
       _landingSignal++;
       final reduceMotion =
           MediaQuery.maybeOf(context)?.disableAnimations ?? false;
@@ -227,7 +235,9 @@ class _TrackActionButtonState extends State<TrackActionButton>
   }
 
   void _handleSleep() {
-    if (!_acceptingTaps || _isCompleting) return;
+    if (!_acceptingTaps || _isCompleting || widget._showsSlide) {
+      return;
+    }
     widget.onSleep();
   }
 
@@ -243,6 +253,12 @@ class _TrackActionButtonState extends State<TrackActionButton>
     _completed = true;
     setState(() {});
     try {
+      final cancelPending = widget.onCancelPending;
+      if (cancelPending != null) {
+        await cancelPending();
+        if (mounted) _reset();
+        return;
+      }
       final outcome = await widget.onWake(_onSaving);
       if (!mounted) return;
       if (outcome == null) {
@@ -320,7 +336,7 @@ class _TrackActionButtonState extends State<TrackActionButton>
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final isError =
         _phase == _WakePhase.discarded || _phase == _WakePhase.failed;
-    final showSlide = widget.isSleeping || _isCompleting;
+    final showSlide = widget._showsSlide || _isCompleting;
     final isPressed = _sleepPressed && !showSlide;
     // The pressed shape is M3's XL square radius (16 dp). The surface keeps
     // the 28 dp square at rest and the 68 dp pill while sleeping.
@@ -372,7 +388,9 @@ class _TrackActionButtonState extends State<TrackActionButton>
                     alignment: Alignment.center,
                     children: [
                       ...previousChildren.map(
-                        (child) => ExcludeSemantics(child: child),
+                        (child) => IgnorePointer(
+                          child: ExcludeSemantics(child: child),
+                        ),
                       ),
                       ?currentChild,
                     ],
@@ -385,6 +403,7 @@ class _TrackActionButtonState extends State<TrackActionButton>
                           resetSignal: _resetSignal,
                           landingSignal: _landingSignal,
                           sleepDuration: _lastSleepDuration ?? Duration.zero,
+                          pendingRemaining: widget.pendingRemaining,
                           onComplete: _handleSlideComplete,
                         )
                       : _SleepAction(
@@ -409,7 +428,7 @@ class _TrackActionButtonState extends State<TrackActionButton>
 
   void _onSleepPressedChanged(bool pressed) {
     if (pressed == _sleepPressed) return;
-    if (widget.isSleeping || _isCompleting) return;
+    if (widget._showsSlide || _isCompleting) return;
     setState(() => _sleepPressed = pressed);
   }
 }
@@ -486,7 +505,7 @@ class _SleepActionState extends State<_SleepAction> {
           textStyle: _sliderLabelStyle(theme),
         ),
         onPressed: widget.onPressed,
-        icon: Icon(M3EIcons.bedtime_rounded),
+        icon: const Icon(M3EIcons.bedtime_rounded),
         label: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(l10n.sleepAction, maxLines: 1),
@@ -505,6 +524,7 @@ class _WakeSlide extends StatefulWidget {
     required this.resetSignal,
     required this.landingSignal,
     required this.sleepDuration,
+    required this.pendingRemaining,
     required this.onComplete,
   });
 
@@ -518,6 +538,7 @@ class _WakeSlide extends StatefulWidget {
   /// replay its landing when Home is restored.
   final int landingSignal;
   final Duration sleepDuration;
+  final Duration? pendingRemaining;
   final VoidCallback onComplete;
 
   @override
@@ -711,7 +732,10 @@ class _WakeSlideState extends State<_WakeSlide>
     // A cancelled Wake (a dialog that keeps the session open) never changes
     // the phase, so the reset has its own signal. Without it the button
     // would stay at the end, seen as a full primary track.
-    if (widget.resetSignal != oldWidget.resetSignal) {
+    // A gesture started to cancel must not turn into Wake at the deadline.
+    final pendingEnded =
+        oldWidget.pendingRemaining != null && widget.pendingRemaining == null;
+    if (widget.resetSignal != oldWidget.resetSignal || pendingEnded) {
       _offset = 0;
       _dragging = false;
       _result.reset();
@@ -900,8 +924,21 @@ class _WakeSlideState extends State<_WakeSlide>
         widget.phase == _WakePhase.failed;
     final contentColor = isError ? scheme.onError : scheme.onPrimary;
     final statusLabel = _statusLabel(l10n);
+    final pending = widget.pendingRemaining;
+    final remainingSeconds = pending == null
+        ? null
+        : math.max(
+            0,
+            (pending.inMicroseconds / Duration.microsecondsPerSecond).ceil(),
+          );
+    final countdown = remainingSeconds == null
+        ? null
+        : '${(remainingSeconds ~/ 60).toString().padLeft(2, '0')}:'
+              '${(remainingSeconds % 60).toString().padLeft(2, '0')}';
     final durationText = _durationText(l10n);
-    final semanticsLabel = _semanticsLabel(l10n);
+    final semanticsLabel = countdown == null
+        ? _semanticsLabel(l10n)
+        : l10n.sleepStartsIn(countdown);
     final durationStyle = Sleepy3Theme.clock(
       theme.typography.emphasized.headlineSmall,
     ).copyWith(color: contentColor);
@@ -948,83 +985,115 @@ class _WakeSlideState extends State<_WakeSlide>
                   child: Align(
                     key: const Key('track-action-label'),
                     alignment: Alignment.centerLeft,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            RotationTransition(
-                              key: const Key('track-action-moon-landing-turn'),
-                              turns: _landingTurn,
-                              child: ScaleTransition(
-                                key: const Key('track-action-moon-landing'),
-                                scale: _landingScale,
-                                child: _BreathingMoon(
-                                  animation: _idle,
-                                  color: contentColor,
+                    child: countdown != null
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(countdown, style: durationStyle),
+                                Text(
+                                  l10n.untilSleepStart,
+                                  style: theme.typography.baseline.bodySmall
+                                      .copyWith(color: contentColor),
                                 ),
-                              ),
+                                Text(
+                                  l10n.slideToCancelSleepStart,
+                                  style: hintStyle,
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: FittedBox(
+                          )
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  RotationTransition(
+                                    key: const Key(
+                                      'track-action-moon-landing-turn',
+                                    ),
+                                    turns: _landingTurn,
+                                    child: ScaleTransition(
+                                      key: const Key(
+                                        'track-action-moon-landing',
+                                      ),
+                                      scale: _landingScale,
+                                      child: _BreathingMoon(
+                                        animation: _idle,
+                                        color: contentColor,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: AnimatedSwitcher(
+                                        duration: reduceMotion
+                                            ? Duration.zero
+                                            : _durationSwapDuration,
+                                        switchInCurve: const Cubic(
+                                          0.2,
+                                          0.8,
+                                          0.2,
+                                          1,
+                                        ),
+                                        switchOutCurve: const Cubic(
+                                          0.3,
+                                          0,
+                                          0.8,
+                                          0.15,
+                                        ),
+                                        transitionBuilder: (child, animation) {
+                                          return FadeTransition(
+                                            opacity: animation,
+                                            child: SlideTransition(
+                                              position: Tween<Offset>(
+                                                begin: const Offset(0, 0.12),
+                                                end: Offset.zero,
+                                              ).animate(animation),
+                                              child: child,
+                                            ),
+                                          );
+                                        },
+                                        layoutBuilder:
+                                            (currentChild, previousChildren) =>
+                                                Stack(
+                                                  alignment:
+                                                      Alignment.centerLeft,
+                                                  children: [
+                                                    ...previousChildren,
+                                                    ?currentChild,
+                                                  ],
+                                                ),
+                                        child: Text(
+                                          durationText,
+                                          key: ValueKey<String>(durationText),
+                                          maxLines: 1,
+                                          style: durationStyle,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: AnimatedSwitcher(
-                                  duration: reduceMotion
-                                      ? Duration.zero
-                                      : _durationSwapDuration,
-                                  switchInCurve: const Cubic(0.2, 0.8, 0.2, 1),
-                                  switchOutCurve: const Cubic(
-                                    0.3,
-                                    0,
-                                    0.8,
-                                    0.15,
-                                  ),
-                                  transitionBuilder: (child, animation) {
-                                    return FadeTransition(
-                                      opacity: animation,
-                                      child: SlideTransition(
-                                        position: Tween<Offset>(
-                                          begin: const Offset(0, 0.12),
-                                          end: Offset.zero,
-                                        ).animate(animation),
-                                        child: child,
-                                      ),
-                                    );
-                                  },
-                                  layoutBuilder:
-                                      (currentChild, previousChildren) => Stack(
-                                        alignment: Alignment.centerLeft,
-                                        children: [
-                                          ...previousChildren,
-                                          ?currentChild,
-                                        ],
-                                      ),
-                                  child: Text(
-                                    durationText,
-                                    key: ValueKey<String>(durationText),
-                                    maxLines: 1,
-                                    style: durationStyle,
-                                  ),
+                                child: Text(
+                                  l10n.slideToWake,
+                                  maxLines: 1,
+                                  style: hintStyle,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            l10n.slideToWake,
-                            maxLines: 1,
-                            style: hintStyle,
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               ),
@@ -1237,7 +1306,9 @@ class _WakeSlideState extends State<_WakeSlide>
               button: true,
               enabled: widget.enabled && widget.phase == _WakePhase.idle,
               label: semanticsLabel,
-              hint: l10n.slideToWakeHint,
+              hint: countdown == null
+                  ? l10n.slideToWakeHint
+                  : l10n.slideToCancelSleepStartHint,
               onTap: widget.enabled && widget.phase == _WakePhase.idle
                   ? _complete
                   : null,
@@ -1245,8 +1316,11 @@ class _WakeSlideState extends State<_WakeSlide>
                 fit: StackFit.expand,
                 children: [
                   ExcludeSemantics(
+                    key: const Key('track-action-slide'),
                     child: GestureDetector(
-                      key: const Key('track-action-slide'),
+                      // Replace the recognizer at the deadline so even a
+                      // pointer that has not started moving must lift first.
+                      key: ValueKey(countdown != null),
                       behavior: HitTestBehavior.opaque,
                       onHorizontalDragStart: widget.enabled
                           ? _handleDragStart

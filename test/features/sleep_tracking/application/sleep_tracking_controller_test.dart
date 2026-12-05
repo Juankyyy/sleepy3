@@ -10,7 +10,9 @@ import 'package:sleepy3/features/health/domain/health_connect_gateway.dart';
 import 'package:sleepy3/features/health/domain/health_history_access.dart';
 import 'package:sleepy3/features/health/domain/health_sleep_session.dart';
 import 'package:sleepy3/features/health/domain/sleep_data_source.dart';
+import 'package:sleepy3/features/settings/application/sleep_start_delay_controller.dart';
 import 'package:sleepy3/features/settings/application/theme_mode_controller.dart';
+import 'package:sleepy3/features/settings/domain/sleep_start_delay.dart';
 import 'package:sleepy3/features/sleep_tracking/application/sleep_session_edit_service.dart';
 import 'package:sleepy3/features/sleep_tracking/application/sleep_tracking_controller.dart';
 import 'package:sleepy3/features/sleep_tracking/domain/session_edit.dart';
@@ -38,10 +40,12 @@ void main() {
       SleepSnapshot storeSnapshot = SleepSnapshot.empty,
       SleepSnapshot initial = SleepSnapshot.empty,
       SleepDataSource source = SleepDataSource.local,
+      SleepStartDelay delay = SleepStartDelay.none,
+      DateTime? clockTime,
       FakeHealthConnectGateway? healthGateway,
       FakeHealthSyncStore? healthSyncStore,
     }) {
-      now = DateTime(2026, 10, 20, 22, 30);
+      now = clockTime ?? DateTime(2026, 10, 20, 22, 30);
       store = FakeSleepSessionStore(snapshot: storeSnapshot);
       gateway = healthGateway ?? FakeHealthConnectGateway();
       syncStore = healthSyncStore ?? FakeHealthSyncStore();
@@ -52,6 +56,7 @@ void main() {
           sleepSessionStoreProvider.overrideWithValue(store),
           initialSleepSnapshotProvider.overrideWithValue(initial),
           initialSleepDataSourceProvider.overrideWithValue(source),
+          initialSleepStartDelayProvider.overrideWithValue(delay),
           healthConnectGatewayProvider.overrideWithValue(gateway),
           healthSyncStoreProvider.overrideWithValue(syncStore),
           settingsStoreProvider.overrideWithValue(settingsStore),
@@ -187,6 +192,103 @@ void main() {
       expect(state.openSession?.startedAt, DateTime(2026, 10, 20, 22, 30));
       expect(store.starts, hasLength(1));
     });
+
+    test(
+      'delayed sleep records only the time after the scheduled start',
+      () async {
+        create(delay: SleepStartDelay.ten);
+        await controller.historyLoad;
+        final scheduledAt = now.add(const Duration(minutes: 10));
+
+        await controller.sleep();
+        await controller.sleep();
+        var state = container.read(sleepTrackingControllerProvider);
+        expect(state.isSleeping, isFalse);
+        expect(state.pendingSession?.startedAt, scheduledAt);
+        expect(store.starts.single.startedAt, scheduledAt);
+        expect(state.closedSessions, isEmpty);
+
+        now = now.add(const Duration(hours: 8));
+        expect(await controller.wake(), SleepWakeOutcome.closed);
+        state = container.read(sleepTrackingControllerProvider);
+        expect(state.pendingSession, isNull);
+        expect(state.lastSession?.startedAt, scheduledAt);
+        expect(
+          state.lastSession?.duration,
+          const Duration(hours: 7, minutes: 50),
+        );
+      },
+    );
+
+    test('restores a future start and can cancel it before tracking', () async {
+      final scheduled = SleepSnapshot(
+        openSession: SleepSession(
+          startedAt: DateTime(2026, 10, 20, 22, 40),
+          hasScheduledStart: true,
+        ),
+      );
+      create(initial: scheduled, storeSnapshot: scheduled);
+      await controller.historyLoad;
+      expect(
+        container.read(sleepTrackingControllerProvider).pendingSession,
+        scheduled.openSession,
+      );
+
+      expect(await controller.cancelPendingStart(), isTrue);
+      now = now.add(const Duration(hours: 8));
+      controller.refreshPendingStart();
+      final state = container.read(sleepTrackingControllerProvider);
+      expect(state.hasTrackingSession, isFalse);
+      expect(state.closedSessions, isEmpty);
+      expect(await store.loadOpenSession(), isNull);
+    });
+
+    test(
+      'resuming at the scheduled time makes cancellation unavailable',
+      () async {
+        create(delay: SleepStartDelay.ten);
+        await controller.historyLoad;
+        await controller.sleep();
+        now = now.add(const Duration(minutes: 10));
+
+        expect(await controller.cancelPendingStart(), isFalse);
+        final state = container.read(sleepTrackingControllerProvider);
+        expect(state.pendingSession, isNull);
+        expect(state.openSession?.startedAt, now);
+      },
+    );
+
+    test(
+      'a scheduled session restored after its deadline stays active',
+      () async {
+        final scheduledAt = DateTime(2026, 10, 20, 22, 40);
+        final scheduled = SleepSnapshot(
+          openSession: SleepSession(
+            startedAt: scheduledAt,
+            hasScheduledStart: true,
+          ),
+        );
+        create(
+          initial: scheduled,
+          storeSnapshot: scheduled,
+          clockTime: scheduledAt.add(const Duration(minutes: 1)),
+        );
+        await controller.historyLoad;
+        final persisted = store.snapshot;
+        expect(persisted.openSession?.hasScheduledStart, isFalse);
+
+        create(initial: persisted, storeSnapshot: persisted);
+        await controller.historyLoad;
+        expect(await controller.cancelPendingStart(), isFalse);
+        expect(
+          container
+              .read(sleepTrackingControllerProvider)
+              .openSession
+              ?.startedAt,
+          scheduledAt,
+        );
+      },
+    );
 
     test(
       'wake closes the session, records its duration and persists',

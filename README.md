@@ -46,6 +46,8 @@ When Sleepy3 opens, it asks GitHub for the latest stable release. If it is newer
 
 **Settings → Sleep goal** offers 6 to 10 hours in 30-minute steps, with 8 hours as the default. The goal is used by Home, the Stats metrics and charts, the night details and the sleep notification, and changing it recalculates the history with the new goal; the sleep notification updates right away if a night is open.
 
+**Settings → Sleep data → Time to fall asleep** sits below **Source** and defaults to **No delay**. Choose 5, 10, 15, or 30 minutes if you want **Sleep** to start a countdown. The slider appears immediately and shows the time remaining. Slide to cancel before tracking starts without adding anything to history. When the wait ends, the same slider shows the time slept and lets you slide to wake. Sleepy3 counts from the scheduled time even if you switch to a podcast or lock your phone. If **Sleep in progress** is enabled and notifications are allowed, the quiet card shows the countdown and planned start time, then switches to the sleep timer once tracking starts. Tap the countdown card to return to Home; cancelling the countdown removes it. If Android stops the app, the card refreshes when you reopen it.
+
 The interface is available in **English** and **Spanish**; there is no separate “System” option, so the first launch resolves and stores the phone's language and you can change it later in **Settings → Appearance → Language**.
 
 The reminder is **off by default**. Turn it on with the **Sleep reminder** card in **Settings**, allow notifications when Android asks, and choose the time with the clock picker. Sleepy3 schedules the next notification on the phone; if you already tapped **Sleep**, it skips that reminder and rearms it when you wake up. The notification has a **Start sleep** button that opens **Home** and starts the night, and tapping the notification itself opens **Home** so the large Sleep button is one tap away. Changing the app language updates the notification text. On Android 13 and newer the permission is requested only when you enable the reminder; if you deny it, the switch stays off and the app offers to open the system notification settings. You can revoke it later in Android settings, and Settings will show a warning if notifications are blocked. Reminders are inexact by design: Android may deliver them a few minutes late, especially with battery saver. There is no push server and the notification contains no sleep data.
@@ -58,6 +60,7 @@ The header always tells you what is happening:
 |---|---|
 | Awake during the day | `No active session` |
 | Awake at night | `Tap Sleep when you turn off the lights` |
+| Waiting to start | Countdown and `Slide to cancel` inside the slider |
 | Sleeping | `Sleeping since 10:30 PM` |
 | Just woke up | `Last session: 7h 45m` |
 

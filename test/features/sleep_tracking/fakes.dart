@@ -61,6 +61,20 @@ class FakeSleepSessionStore implements SleepSessionStore {
   }
 
   @override
+  Future<void> activateScheduledStart(DateTime startedAt) async {
+    final open = snapshot.openSession;
+    if (open == null ||
+        !open.hasScheduledStart ||
+        open.startedAt != startedAt) {
+      return;
+    }
+    snapshot = SleepSnapshot(
+      openSession: open.retimeStart(startedAt),
+      closedSessions: snapshot.closedSessions,
+    );
+  }
+
+  @override
   Future<SleepSession> insertClosedSession(
     SleepSession session, {
     bool blockHealthSync = false,

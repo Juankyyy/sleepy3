@@ -38,6 +38,13 @@
   "sleepReminderChannelName": "Sleep reminder",
   "sleepReminderChannelDescription": "A nightly reminder to record your sleep.",
   "sleepingNotificationTitle": "Sleeping",
+  "pendingSleepNotificationTitle": "Tracking starts in",
+  "pendingSleepNotificationBody": "Starts at {time}",
+  "@pendingSleepNotificationBody": {
+    "placeholders": {
+      "time": { "type": "String", "example": "10:40 PM" }
+    }
+  },
   "sleepingNotificationBody": "Goal {goal} · until {time}",
   "@sleepingNotificationBody": {
     "placeholders": {
@@ -147,6 +154,23 @@
   "privacyLocal": "On-device only.",
   "privacyHealth": "Stored in Health Connect. Google Health can read it.",
   "source": "Source",
+  "sleepStartDelay": "Time to fall asleep",
+  "noSleepStartDelay": "No delay",
+  "sleepStartDelaySaveFailed": "Couldn't save the sleep start delay.",
+  "sleepStartsIn": "Tracking starts in {countdown}",
+  "@sleepStartsIn": {
+    "placeholders": {
+      "countdown": {
+        "type": "String",
+        "example": "09:59"
+      }
+    }
+  },
+  "untilSleepStart": "Until tracking starts",
+  "slideToCancelSleepStart": "Slide to cancel",
+  "slideToCancelSleepStartHint": "Slide the circle to the right, or double tap to cancel.",
+  "sleepStartFailed": "Couldn't schedule the session. Try again.",
+  "cancelSleepStartFailed": "Couldn't cancel the scheduled session. Try again.",
   "import": "Import",
   "importSupport": "Download from Google Health to the local copy.",
   "sleepDataSourceDialogTitle": "Sleep data source",
