@@ -941,7 +941,7 @@ void main() {
     expect(healthSyncStore.rows.single.healthRecordId, 'recent');
   });
 
-  testWidgets('sync last uploads only the newest pending session', (
+  testWidgets('send local history uploads pending and restored sessions', (
     tester,
   ) async {
     final older = SleepSession(
@@ -954,7 +954,7 @@ void main() {
     );
     final gateway = FakeHealthConnectGateway();
     final healthSyncStore = FakeHealthSyncStore()
-      ..addLocal(older)
+      ..addLocal(older, blocked: true)
       ..addLocal(newer);
 
     await pumpSettings(
@@ -964,32 +964,50 @@ void main() {
     );
 
     await openSleepDataPage(tester);
-    await tapLabel(tester, 'Sync');
-    expect(find.text('Sync last session?'), findsOneWidget);
+    expect(find.text('Sync'), findsNothing);
+    expect(find.text('Add'), findsNothing);
+    await tapLabel(tester, 'Send local history');
+    expect(find.text('Send local history?'), findsOneWidget);
 
-    await tapDialogLabel(tester, 'Sync');
+    await tapDialogLabel(tester, 'Send history');
 
-    expect(find.text('Sync complete'), findsOneWidget);
-    expect(find.text('1 session sent to Google Health'), findsOneWidget);
-    expect(gateway.writes.single.startedAt, newer.startedAt);
-    expect(
-      healthSyncStore.rows.where((row) => row.isPendingUpload),
-      hasLength(1),
-    );
+    expect(find.text('History sent'), findsOneWidget);
+    expect(find.text('2 sessions sent to Google Health'), findsOneWidget);
+    expect(gateway.writes.map((write) => write.startedAt), [
+      older.startedAt,
+      newer.startedAt,
+    ]);
+    expect(healthSyncStore.rows.every((row) => !row.healthSyncBlocked), isTrue);
+    expect(healthSyncStore.rows.where((row) => row.isPendingUpload), isEmpty);
 
     await tapLabel(tester, 'Close');
   });
 
-  testWidgets('add all warns about sessions added manually', (tester) async {
+  testWidgets('send local history warns about sessions added manually', (
+    tester,
+  ) async {
     await pumpSettings(tester);
     await openSleepDataPage(tester);
 
-    await tapLabel(tester, 'Add');
+    await tapLabel(tester, 'Send local history');
 
-    expect(find.text('Add all previous sessions?'), findsOneWidget);
+    expect(find.text('Send local history?'), findsOneWidget);
     expect(find.textContaining('may appear twice'), findsOneWidget);
 
     await tapDialogLabel(tester, 'Cancel');
+  });
+
+  testWidgets('send local history explains when there is nothing to send', (
+    tester,
+  ) async {
+    await pumpSettings(tester);
+    await openSleepDataPage(tester);
+
+    await tapLabel(tester, 'Send local history');
+    await tapDialogLabel(tester, 'Send history');
+
+    expect(find.text('No sessions sent'), findsOneWidget);
+    expect(find.text('No sessions are pending upload.'), findsOneWidget);
   });
 
   testWidgets('a denied read permission explains the download failure', (
@@ -1024,7 +1042,8 @@ void main() {
         endedAt: DateTime(2026, 10, 21, 6),
       );
       final gateway = FakeHealthConnectGateway();
-      final healthSyncStore = FakeHealthSyncStore()..addLocal(session);
+      final healthSyncStore = FakeHealthSyncStore()
+        ..addLocal(session, blocked: true);
 
       await pumpSettings(
         tester,
@@ -1034,15 +1053,15 @@ void main() {
 
       await chooseSource(tester, 'Google Health');
 
-      expect(find.text('Copy local sessions?'), findsOneWidget);
+      expect(find.text('Send local history?'), findsOneWidget);
       expect(
-        find.text('1 local session is not in Google Health yet.'),
+        find.textContaining('including sessions restored from a backup'),
         findsOneWidget,
       );
 
-      await tapDialogLabel(tester, 'Sync');
+      await tapDialogLabel(tester, 'Send history');
 
-      expect(find.text('Sync complete'), findsOneWidget);
+      expect(find.text('History sent'), findsOneWidget);
       expect(find.text('1 session sent to Google Health'), findsOneWidget);
       expect(gateway.writes, hasLength(1));
 
@@ -1057,7 +1076,7 @@ void main() {
 
     await chooseSource(tester, 'Google Health');
 
-    expect(find.text('Copy local sessions?'), findsNothing);
+    expect(find.text('Send local history?'), findsNothing);
     expect(find.text('Connected'), findsOneWidget);
   });
 
@@ -1150,7 +1169,12 @@ void main() {
     await scrollToLabel(tester, 'Connect');
     expect(find.text('Connect'), findsOneWidget);
 
-    for (final label in ['Status', 'Permission needed', 'Connect']) {
+    for (final label in [
+      'Status',
+      'Permission needed',
+      'Connect',
+      'Send local history',
+    ]) {
       var finder = find.text(label);
       if (finder.evaluate().isEmpty) {
         await tester.scrollUntilVisible(
@@ -1766,8 +1790,8 @@ void main() {
       'Import',
       'Google Health',
       'Status',
-      'Sync',
-      'Add',
+      'Send local history',
+      'Copy pending sessions to Google Health.',
       'Data',
       'Export history',
       'Import history',
@@ -2044,7 +2068,9 @@ void main() {
     );
     expect(find.text('Imported sessions are stored locally.'), findsOneWidget);
     expect(
-      find.text('Use Add in Google Health to send them later.'),
+      find.text(
+        'Use Send local history in the Google Health section to send them later.',
+      ),
       findsOneWidget,
     );
     expect(
@@ -2087,7 +2113,9 @@ void main() {
 
     expect(find.text('Imported sessions are stored locally.'), findsOneWidget);
     expect(
-      find.text('Use Add in Google Health to send them later.'),
+      find.text(
+        'Use Send local history in the Google Health section to send them later.',
+      ),
       findsNothing,
     );
     expect(

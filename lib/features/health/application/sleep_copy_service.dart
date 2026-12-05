@@ -82,28 +82,6 @@ class SleepCopyService {
   final SleepUploadService _upload;
   final DateTime Function() _clock;
 
-  /// Uploads the most recent pending local session, if there is one.
-  Future<CopyResult> syncLastSession() async {
-    StoredSleepSession? latest;
-    try {
-      latest = await _store.loadLatestPendingUpload();
-    } catch (error, stackTrace) {
-      debugPrint(
-        'Sleepy3: could not load the latest pending session: '
-        '$error\n$stackTrace',
-      );
-      return CopyResult(failure: SleepCopyFailure.failed, error: error);
-    }
-
-    if (latest == null) return const CopyResult();
-
-    final blocked = await _ensurePermissions(write: true);
-    if (blocked != null) return blocked;
-
-    final result = await _upload.uploadStored(latest);
-    return _uploadResult(result, total: 1);
-  }
-
   /// Uploads every pending local session, oldest first.
   ///
   /// Imported rows are included even though the automatic retry skips them:
@@ -344,18 +322,6 @@ class SleepCopyService {
       );
       return CopyResult(failure: SleepCopyFailure.failed, error: error);
     }
-  }
-
-  CopyResult _uploadResult(SleepUploadResult result, {required int total}) {
-    return switch (result.status) {
-      SleepUploadStatus.uploaded => CopyResult(added: 1, total: total),
-      SleepUploadStatus.skipped => CopyResult(skipped: 1, total: total),
-      SleepUploadStatus.failed => CopyResult(
-        failed: 1,
-        total: total,
-        error: result.error,
-      ),
-    };
   }
 
   bool _hasSameTimes(SleepSession session, HealthSleepSession record) {

@@ -698,42 +698,6 @@ abstract class AppLocalizations {
   /// **'Google Health'**
   String get sourceHealth;
 
-  /// No description provided for @copyLocalSessionsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy local sessions?'**
-  String get copyLocalSessionsTitle;
-
-  /// No description provided for @localSessionsNotInHealth.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 local session is not in Google Health yet.} other{{count} local sessions are not in Google Health yet.}}'**
-  String localSessionsNotInHealth(int count);
-
-  /// No description provided for @sync.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync'**
-  String get sync;
-
-  /// No description provided for @add.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get add;
-
-  /// No description provided for @syncRecentSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Send the most recent one.'**
-  String get syncRecentSupport;
-
-  /// No description provided for @addAllSupport.
-  ///
-  /// In en, this message translates to:
-  /// **'Send every local session.'**
-  String get addAllSupport;
-
   /// No description provided for @status.
   ///
   /// In en, this message translates to:
@@ -806,17 +770,17 @@ abstract class AppLocalizations {
   /// **'Get or update Health Connect.'**
   String get installSupport;
 
-  /// No description provided for @syncSupport.
+  /// No description provided for @sendLocalHistory.
   ///
   /// In en, this message translates to:
-  /// **'Send the most recent local session.'**
-  String get syncSupport;
+  /// **'Send local history'**
+  String get sendLocalHistory;
 
-  /// No description provided for @addSupport.
+  /// No description provided for @sendLocalHistorySupport.
   ///
   /// In en, this message translates to:
-  /// **'Send local sessions that aren\'t in Google Health.'**
-  String get addSupport;
+  /// **'Copy pending sessions to Google Health.'**
+  String get sendLocalHistorySupport;
 
   /// No description provided for @healthPermissionReadWrite.
   ///
@@ -2096,17 +2060,11 @@ abstract class AppLocalizations {
   /// **'This session overlaps the session in progress.'**
   String get errorOverlapsOpenSession;
 
-  /// No description provided for @copySyncLastTitle.
+  /// No description provided for @sendLocalHistoryTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sync last session?'**
-  String get copySyncLastTitle;
-
-  /// No description provided for @copyAddAllTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Add all previous sessions?'**
-  String get copyAddAllTitle;
+  /// **'Send local history?'**
+  String get sendLocalHistoryTitle;
 
   /// No description provided for @copyDownloadTitle.
   ///
@@ -2114,17 +2072,17 @@ abstract class AppLocalizations {
   /// **'Download from Google Health?'**
   String get copyDownloadTitle;
 
-  /// No description provided for @copySyncLastBody.
+  /// No description provided for @sendLocalHistoryBody.
   ///
   /// In en, this message translates to:
-  /// **'Send the most recent local session to Google Health.'**
-  String get copySyncLastBody;
+  /// **'This copies pending local sessions to Google Health, including sessions restored from a backup. Your selected data source stays the same.'**
+  String get sendLocalHistoryBody;
 
-  /// No description provided for @copyAddAllBody.
+  /// No description provided for @sendLocalHistoryDuplicates.
   ///
   /// In en, this message translates to:
-  /// **'Send every local session that is not in Google Health yet. Sessions you already added to Google Health manually may appear twice.'**
-  String get copyAddAllBody;
+  /// **'Sessions you already added to Google Health manually may appear twice.'**
+  String get sendLocalHistoryDuplicates;
 
   /// No description provided for @copyDownloadBody.
   ///
@@ -2132,17 +2090,11 @@ abstract class AppLocalizations {
   /// **'Add every sleep session from Google Health to the local copy. Local sessions are not changed. Google Health also asks for access to your full history; without it, only the last 30 days are downloaded.'**
   String get copyDownloadBody;
 
-  /// No description provided for @copySyncAction.
+  /// No description provided for @sendHistoryAction.
   ///
   /// In en, this message translates to:
-  /// **'Sync'**
-  String get copySyncAction;
-
-  /// No description provided for @copyAddAllAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Add all'**
-  String get copyAddAllAction;
+  /// **'Send history'**
+  String get sendHistoryAction;
 
   /// No description provided for @copyDownloadAction.
   ///
@@ -2150,17 +2102,11 @@ abstract class AppLocalizations {
   /// **'Download all'**
   String get copyDownloadAction;
 
-  /// No description provided for @copySyncingSession.
+  /// No description provided for @copySendingSessions.
   ///
   /// In en, this message translates to:
-  /// **'Syncing session.'**
-  String get copySyncingSession;
-
-  /// No description provided for @copySyncingSessions.
-  ///
-  /// In en, this message translates to:
-  /// **'Syncing sessions.'**
-  String get copySyncingSessions;
+  /// **'Sending sessions…'**
+  String get copySendingSessions;
 
   /// No description provided for @copyDownloadingSessions.
   ///
@@ -2180,11 +2126,11 @@ abstract class AppLocalizations {
   /// **'Couldn\'t download'**
   String get copyCouldNotDownload;
 
-  /// No description provided for @copyCouldNotSync.
+  /// No description provided for @copyCouldNotSend.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t sync'**
-  String get copyCouldNotSync;
+  /// **'Couldn\'t send history'**
+  String get copyCouldNotSend;
 
   /// No description provided for @copySomeFailed.
   ///
@@ -2198,11 +2144,17 @@ abstract class AppLocalizations {
   /// **'Download complete'**
   String get copyDownloadComplete;
 
-  /// No description provided for @copySyncComplete.
+  /// No description provided for @copySendComplete.
   ///
   /// In en, this message translates to:
-  /// **'Sync complete'**
-  String get copySyncComplete;
+  /// **'History sent'**
+  String get copySendComplete;
+
+  /// No description provided for @copyNoSessionsSent.
+  ///
+  /// In en, this message translates to:
+  /// **'No sessions sent'**
+  String get copyNoSessionsSent;
 
   /// No description provided for @copyNoSessions30Days.
   ///
@@ -2219,7 +2171,7 @@ abstract class AppLocalizations {
   /// No description provided for @copyNoLocalSessions.
   ///
   /// In en, this message translates to:
-  /// **'There are no local sessions to sync.'**
+  /// **'No sessions are pending upload.'**
   String get copyNoLocalSessions;
 
   /// No description provided for @copySessionsSent.
@@ -2429,7 +2381,7 @@ abstract class AppLocalizations {
   /// No description provided for @historyImportAddLater.
   ///
   /// In en, this message translates to:
-  /// **'Use Add in Google Health to send them later.'**
+  /// **'Use Send local history in the Google Health section to send them later.'**
   String get historyImportAddLater;
 
   /// No description provided for @historyImportReadOnlyCopies.

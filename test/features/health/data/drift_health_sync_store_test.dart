@@ -514,28 +514,13 @@ void main() {
       expect(await store.loadPendingCount(), 1);
     });
 
-    test('loads the most recent pending session', () async {
-      final older = DateTime(2026, 10, 18, 22);
-      final newer = DateTime(2026, 10, 19, 22);
-      await insertRow(startedAt: older, endedAt: endOf(older));
-      final newerId = await insertRow(startedAt: newer, endedAt: endOf(newer));
-      await insertRow(
-        startedAt: DateTime(2026, 10, 20, 22),
-        endedAt: endOf(DateTime(2026, 10, 20, 22)),
-        healthSyncedAt: DateTime(2026, 10, 21, 7),
-      );
-
-      final latest = await store.loadLatestPendingUpload();
-
-      expect(latest?.id, newerId);
-      expect(latest?.session.startedAt, newer);
-    });
-
-    test('returns null with no pending sessions', () async {
-      expect(await store.loadLatestPendingUpload(), isNull);
-      expect(await store.loadPendingUploads(), isEmpty);
-      expect(await store.loadPendingCount(), 0);
-    });
+    test(
+      'returns an empty list and zero count with no pending sessions',
+      () async {
+        expect(await store.loadPendingUploads(), isEmpty);
+        expect(await store.loadPendingCount(), 0);
+      },
+    );
 
     test('markUploadAttempt stores the version before the write', () async {
       final startedAt = DateTime(2026, 10, 20, 22);

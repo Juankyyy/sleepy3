@@ -7,11 +7,12 @@ import '../../../health/application/health_sync_controller.dart';
 import '../../../health/application/sleep_copy_controller.dart';
 import '../../../health/presentation/health_status_text.dart';
 import '../../../health/presentation/sleep_copy_dialogs.dart';
+import 'settings_action_row.dart';
 import 'settings_list.dart';
 
 /// The Google Health status row and its reconnect or install action.
 ///
-/// Shown in Settings in both source modes, next to the copy actions, so the
+/// Shown in Settings in both source modes, next to the manual upload, so the
 /// connection state is visible without switching sources. The app-level launch
 /// and resume refresh owns the status, so the row does not start a platform
 /// check while the splash is still on screen.
@@ -58,32 +59,15 @@ class _GoogleHealthStatusListState
             ],
           ),
         ],
-        // 2dp separates the status from the copy actions, which are available
-        // in both Local and Google Health modes.
+        // Match the gap between grouped Settings rows.
         const SizedBox(height: 2),
-        SettingsList(
-          onTap: (index) => _runCopy(
-            index == 0 ? SleepCopyAction.syncLast : SleepCopyAction.uploadAll,
-            context,
-          ),
-          children: [
-            M3EListItem(
-              leading: showLeading
-                  ? const Icon(M3EIcons.cloud_upload_outlined)
-                  : null,
-              headline: l10n.sync,
-              supportingText: l10n.syncSupport,
-              trailing: const Icon(M3EIcons.chevron_right),
-            ),
-            M3EListItem(
-              leading: showLeading
-                  ? const Icon(M3EIcons.library_add_outlined)
-                  : null,
-              headline: l10n.add,
-              supportingText: l10n.addSupport,
-              trailing: const Icon(M3EIcons.chevron_right),
-            ),
-          ],
+        SettingsActionRow(
+          showLeading: showLeading,
+          leadingIcon: M3EIcons.cloud_upload_outlined,
+          headline: l10n.sendLocalHistory,
+          supporting: l10n.sendLocalHistorySupport,
+          onTap: () =>
+              showSleepCopyFlow(context, ref, SleepCopyAction.uploadAll),
         ),
       ],
     );
@@ -102,9 +86,6 @@ class _GoogleHealthStatusListState
         await controller.install();
     }
   }
-
-  Future<void> _runCopy(SleepCopyAction action, BuildContext context) =>
-      showSleepCopyFlow(context, ref, action);
 
   static IconData _iconFor(HealthConnectConnectionStatus status) {
     return switch (status) {

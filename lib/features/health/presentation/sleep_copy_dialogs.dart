@@ -12,38 +12,35 @@ import '../application/sleep_copy_service.dart';
 
 /// Confirms, runs and reports one copy action from Settings.
 ///
-/// The confirmation is skipped when the action comes from the first-switch
-/// prompt, because that prompt already asked what to copy.
+/// After a source switch, the dismiss action lets the user send it later.
 Future<CopyResult?> showSleepCopyFlow(
   BuildContext context,
   WidgetRef ref,
   SleepCopyAction action, {
-  bool confirm = true,
+  bool afterSourceSwitch = false,
 }) async {
   final l10n = context.l10n;
 
-  if (confirm) {
-    final confirmed = await M3EDialog.show<bool>(
-      context,
-      dialog: M3EDialog(
-        title: _confirmTitle(l10n, action),
-        content: Text(_confirmBody(l10n, action)),
-        actions: [
-          M3EButton(
-            style: M3EButtonStyle.text,
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          M3EButton(
-            style: M3EButtonStyle.text,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(_confirmLabel(l10n, action)),
-          ),
-        ],
-      ),
-    );
-    if (!context.mounted || confirmed != true) return null;
-  }
+  final confirmed = await M3EDialog.show<bool>(
+    context,
+    dialog: M3EDialog(
+      title: _confirmTitle(l10n, action),
+      content: Text(_confirmBody(l10n, action)),
+      actions: [
+        M3EButton(
+          style: M3EButtonStyle.text,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(afterSourceSwitch ? l10n.notNow : l10n.cancel),
+        ),
+        M3EButton(
+          style: M3EButtonStyle.text,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(_confirmLabel(l10n, action)),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted || confirmed != true) return null;
 
   // Ask for full history before downloading. Denying is not a failure: the
   // service falls back to the last 30 days and the result says so.
@@ -76,7 +73,6 @@ Future<CopyResult?> showSleepCopyFlow(
 
   final controller = ref.read(sleepCopyControllerProvider.notifier);
   final result = switch (action) {
-    SleepCopyAction.syncLast => await controller.syncLastSession(),
     SleepCopyAction.uploadAll => await controller.uploadAllPreviousSessions(),
     SleepCopyAction.downloadAll =>
       await controller.downloadAllFromHealthConnect(),
@@ -115,32 +111,29 @@ Future<CopyResult?> showSleepCopyFlow(
 
 String _confirmTitle(AppLocalizations l10n, SleepCopyAction action) {
   return switch (action) {
-    SleepCopyAction.syncLast => l10n.copySyncLastTitle,
-    SleepCopyAction.uploadAll => l10n.copyAddAllTitle,
+    SleepCopyAction.uploadAll => l10n.sendLocalHistoryTitle,
     SleepCopyAction.downloadAll => l10n.copyDownloadTitle,
   };
 }
 
 String _confirmBody(AppLocalizations l10n, SleepCopyAction action) {
   return switch (action) {
-    SleepCopyAction.syncLast => l10n.copySyncLastBody,
-    SleepCopyAction.uploadAll => l10n.copyAddAllBody,
+    SleepCopyAction.uploadAll =>
+      '${l10n.sendLocalHistoryBody}\n\n${l10n.sendLocalHistoryDuplicates}',
     SleepCopyAction.downloadAll => l10n.copyDownloadBody,
   };
 }
 
 String _confirmLabel(AppLocalizations l10n, SleepCopyAction action) {
   return switch (action) {
-    SleepCopyAction.syncLast => l10n.copySyncAction,
-    SleepCopyAction.uploadAll => l10n.copyAddAllAction,
+    SleepCopyAction.uploadAll => l10n.sendHistoryAction,
     SleepCopyAction.downloadAll => l10n.copyDownloadAction,
   };
 }
 
 String _progressTitle(AppLocalizations l10n, SleepCopyAction action) {
   return switch (action) {
-    SleepCopyAction.syncLast => l10n.copySyncingSession,
-    SleepCopyAction.uploadAll => l10n.copySyncingSessions,
+    SleepCopyAction.uploadAll => l10n.copySendingSessions,
     SleepCopyAction.downloadAll => l10n.copyDownloadingSessions,
   };
 }
@@ -153,12 +146,15 @@ String _resultTitle(
   if (result.failure != null) {
     return action == SleepCopyAction.downloadAll
         ? l10n.copyCouldNotDownload
-        : l10n.copyCouldNotSync;
+        : l10n.copyCouldNotSend;
   }
   if (result.failed > 0) return l10n.copySomeFailed;
+  if (action == SleepCopyAction.uploadAll && result.added == 0) {
+    return l10n.copyNoSessionsSent;
+  }
   return action == SleepCopyAction.downloadAll
       ? l10n.copyDownloadComplete
-      : l10n.copySyncComplete;
+      : l10n.copySendComplete;
 }
 
 String _resultMessage(
@@ -180,7 +176,6 @@ String _resultMessage(
 
   final parts = <String>[];
   switch (action) {
-    case SleepCopyAction.syncLast:
     case SleepCopyAction.uploadAll:
       if (result.added > 0) {
         parts.add(l10n.copySessionsSent(result.added));

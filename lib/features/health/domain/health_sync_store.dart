@@ -9,7 +9,7 @@ abstract interface class HealthSyncStore {
   /// Closed local sessions that still need uploading, oldest first.
   Future<List<StoredSleepSession>> loadPendingUploads();
 
-  /// Imported local sessions that only an explicit Add may upload.
+  /// Imported local sessions that only an explicit upload may send.
   ///
   /// Automatic retries never include these rows. They are ordered oldest
   /// first, like [loadPendingUploads].
@@ -20,9 +20,6 @@ abstract interface class HealthSyncStore {
   /// These are edits of synchronized sessions, not new records. Used by Local
   /// mode so it can retry an update without uploading a new session.
   Future<List<StoredSleepSession>> loadPendingUpdates();
-
-  /// The most recent pending local session, or null when none is pending.
-  Future<StoredSleepSession?> loadLatestPendingUpload();
 
   /// Saves the record version before the platform write is attempted.
   ///

@@ -51,7 +51,7 @@ class SleepSessions extends Table {
       boolean().withDefault(const Constant(false))();
 
   /// Set by a history import. Automatic retries skip blocked rows; only an
-  /// explicit `Add` may upload them.
+  /// explicit upload may send them to Health Connect.
   BoolColumn get healthSyncBlocked =>
       boolean().withDefault(const Constant(false))();
 

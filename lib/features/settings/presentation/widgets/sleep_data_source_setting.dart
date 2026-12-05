@@ -117,8 +117,7 @@ class SleepDataSourceSetting extends ConsumerWidget {
       return;
     }
 
-    // The first switch to Google Health is the moment to offer the local
-    // history. The same actions stay available in Settings afterwards.
+    // Offer to send the local history after switching to Google Health.
     if (target == SleepDataSource.healthConnect) {
       // The status row is visible in both modes, so it was already built with
       // the previous permission state. Refresh it after the grant.
@@ -129,9 +128,12 @@ class SleepDataSourceSetting extends ConsumerWidget {
   }
 
   Future<void> _offerLocalCopy(BuildContext context, WidgetRef ref) async {
-    final int pending;
+    final bool hasHistoryToSend;
     try {
-      pending = await ref.read(healthSyncStoreProvider).loadPendingCount();
+      final store = ref.read(healthSyncStoreProvider);
+      hasHistoryToSend =
+          await store.loadPendingCount() > 0 ||
+          (await store.loadBlockedUploads()).isNotEmpty;
     } catch (error, stackTrace) {
       debugPrint(
         'Sleepy3: could not count local sessions for the copy prompt: '
@@ -139,15 +141,14 @@ class SleepDataSourceSetting extends ConsumerWidget {
       );
       return;
     }
-    if (!context.mounted || pending == 0) return;
+    if (!context.mounted || !hasHistoryToSend) return;
 
-    final action = await M3EDialog.show<SleepCopyAction>(
+    await showSleepCopyFlow(
       context,
-      dialog: _LocalCopyDialog(count: pending),
+      ref,
+      SleepCopyAction.uploadAll,
+      afterSourceSwitch: true,
     );
-    if (!context.mounted || action == null) return;
-
-    await showSleepCopyFlow(context, ref, action, confirm: false);
   }
 
   String _failureMessage(
@@ -213,65 +214,6 @@ class _SourceDialogState extends State<_SourceDialog> {
           style: M3EButtonStyle.text,
           onPressed: () => Navigator.pop(context, _selected),
           child: Text(l10n.apply),
-        ),
-      ],
-    );
-  }
-}
-
-/// The optional prompt shown after the first switch to Google Health.
-class _LocalCopyDialog extends StatelessWidget {
-  const _LocalCopyDialog({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final showLeading = showSettingsLeadingIcons(context);
-
-    return M3EDialog(
-      title: l10n.copyLocalSessionsTitle,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l10n.localSessionsNotInHealth(count)),
-          // 8dp separates the explanation from the choices.
-          const SizedBox(height: 8),
-          SettingsList(
-            onTap: (index) {
-              Navigator.pop(
-                context,
-                index == 0
-                    ? SleepCopyAction.syncLast
-                    : SleepCopyAction.uploadAll,
-              );
-            },
-            children: [
-              M3EListItem(
-                leading: showLeading
-                    ? const Icon(M3EIcons.cloud_upload_outlined)
-                    : null,
-                headline: l10n.sync,
-                supportingText: l10n.syncRecentSupport,
-              ),
-              M3EListItem(
-                leading: showLeading
-                    ? const Icon(M3EIcons.library_add_outlined)
-                    : null,
-                headline: l10n.add,
-                supportingText: l10n.addAllSupport,
-              ),
-            ],
-          ),
-        ],
-      ),
-      actions: [
-        M3EButton(
-          style: M3EButtonStyle.text,
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.notNow),
         ),
       ],
     );

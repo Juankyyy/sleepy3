@@ -723,11 +723,11 @@ Reglas:
     contra la base como dentro del archivo. Nunca sobrescribe ni actualiza filas
     existentes. Las sesiones locales se insertan como filas locales bloqueadas
     (`health_sync_blocked`), sin heredar los ids de Health Connect del dispositivo de
-    origen; el reintento automático las ignora y solo `Add` las envía, momento en el que se
-    desbloquean. Las copias descargadas conservan su origen de solo lectura, su `source_id`
+    origen; el reintento automático las ignora y solo `Send local history` las envía y
+    desbloquea. Las copias descargadas conservan su origen de solo lectura, su `source_id`
     y su UUID. La vista previa avisa de que las sesiones importadas se guardan en local,
-    que `Add` puede enviar las filas locales más adelante y que las sesiones de Google
-    Health quedan como copias de solo lectura. La importación no llama a Health Connect ni
+    que `Send local history` puede enviar las filas locales más adelante y que las sesiones
+    de Google Health quedan como copias de solo lectura. La importación no llama a Health Connect ni
     sube nada. El resultado muestra añadidas, omitidas y fallidas. Un archivo inválido,
     vacío o de una versión más reciente se explica con un diálogo y no escribe.
 - Las filas de la sección `Data` usan `SettingsActionRow`, la misma superficie rellena
@@ -741,19 +741,19 @@ Reglas:
     `Connected · Last sync {time}`, `Permission needed`, `Not available` o
     `Update required`. `Permission needed` añade una fila `Connect`; `Not available` y
     `Update required` añaden `Install`.
-  - `Sync` con apoyo `Send the most recent local session.` y `Add` con apoyo
-    `Send local sessions that aren't in Google Health.`. Ambas acciones están disponibles
-    tanto en `Local` como en `Google Health` y nunca cambian la fuente mostrada.
-- Las tres acciones de copia (`Import`, `Sync`, `Add`) piden permiso al pulsarlas si
+   - `Send local history` con apoyo `Copy pending sessions to Google Health.`. Está disponible
+     tanto en `Local` como en `Google Health` y nunca cambia la fuente mostrada.
+- Las acciones de copia (`Import` y `Send local history`) piden permiso al pulsarlas si
   falta. Muestran un diálogo de confirmación, un diálogo de progreso no descartable y un
   diálogo de resultado con el recuento de añadidas, actualizadas, omitidas y fallidas.
-  `Sync` y `Add` solo envían filas `origin='local'` pendientes; `Import` añade o actualiza
-  filas descargadas y nunca sobrescribe una fila local. Repetir una acción no duplica.
+  `Send local history` envía filas `origin='local'` pendientes, incluidas las bloqueadas por
+  una importación de historial; `Import` añade o actualiza filas descargadas y nunca
+  sobrescribe una fila local. Repetir una acción no duplica.
   Cuando la copia cambia algo, el historial visible se recarga para que la lista y la
   cápsula de origen reflejen las filas añadidas o actualizadas.
-- El primer cambio a `Google Health` con sesiones locales pendientes muestra el diálogo
-  opcional `Copy local sessions?` con `Sync`, `Add` y `Not now`. Los botones de copia
-  siguen disponibles después en la sección `Google Health`.
+- Al cambiar a `Google Health` con sesiones locales por enviar, incluidas las importadas,
+  aparece `Send local history?` con `Send history` y `Not now`. La acción manual sigue
+  disponible en la sección `Google Health`.
 - La tarjeta `About` cierra la pantalla. Muestra el logo de Sleepy3, el nombre, `Version
   {version}` sin el número de build cuando el plugin de información de la app responde
   (se oculta si no hay dato), el botón de icono de GitHub (tooltip y etiqueta de
@@ -968,14 +968,14 @@ Reglas:
   `Retry`, y el reintento ocurre al abrir o volver a la app. Una sesión pendiente no entra
   en las gráficas de Google Health hasta que se confirma la escritura.
 - Las sesiones de duración cero se marcan como omitidas y no se suben ni se reintentan.
-- Las acciones de copia son explícitas y no cambian la fuente: `Sync` sube la sesión local
-  pendiente más reciente, `Add` sube todas las pendientes de la más antigua a la más
-  reciente e `Import` descarga todas las sesiones de Health Connect a la copia local.
+- Las acciones de copia son explícitas y no cambian la fuente: `Send local history` sube
+  todas las pendientes de la más antigua a la más reciente e `Import` descarga todas las
+  sesiones de Health Connect a la copia local.
 - La importación de un archivo de historial (la sección `Data` de `Settings → Sleep data`)
   es independiente de la
   fuente: solo escribe en la base local y no llama a Health Connect. Las sesiones locales
-  importadas quedan bloqueadas para el reintento automático; `Add` es la acción explícita
-  que las envía y las desbloquea.
+  importadas quedan bloqueadas para el reintento automático; `Send local history` es la
+  acción explícita que las envía y las desbloquea.
 - La descarga deduplica por UUID y, si falta, por inicio y fin exactos. Inserta las nuevas
   con `origin='healthConnect'`, guarda el paquete de origen en `source_id`, actualiza las
   descargadas que cambiaron y nunca sobrescribe ni borra filas `origin='local'`. Las
@@ -1451,10 +1451,10 @@ Reglas:
 | Estado de Google Health | `Status` |
 | Estados de conexión | `Checking…`, `Connected`, `Permission needed`, `Not available`, `Update required` |
 | Acciones de conexión | `Connect`, `Install` |
-| Acciones de copia | `Sync`, `Add`, `Import` |
-| Diálogos de copia | `Sync last session?`, `Add all previous sessions?`, `Download from Google Health?` |
-| Botones de copia | `Cancel`, `Sync`, `Add all`, `Download all`, `Close` |
-| Primer cambio a Google Health | `Copy local sessions?` / `Sync`, `Add`, `Not now` |
+| Acciones de copia | `Send local history`, `Import` |
+| Diálogos de copia | `Send local history?`, `Download from Google Health?` |
+| Botones de copia | `Cancel`, `Send history`, `Download all`, `Close` |
+| Cambio a Google Health con historial por enviar | `Send local history?` / `Send history`, `Not now` |
 | Privacidad en Local | `Privacy` / `On-device only.` |
 | Privacidad en Google Health | `Privacy` / `Stored in Health Connect. Google Health can read it.` |
 | Otras filas de About | `Version`, `Licenses` |
@@ -1872,13 +1872,13 @@ dart run build_runner build
   existente.
 - Las sesiones locales importadas se insertan con `origin='local'`, sin UUID ni client id
   de Health Connect, `health_sync_blocked = 1` y `health_synced_at_millis` nulo. El
-  reintento automático de Google Health las ignora; `Add` las carga, las envía y limpia el
+  reintento automático de Google Health las ignora; `Send local history` las carga, las envía y limpia el
   bloqueo. Las copias descargadas se insertan con `origin='healthConnect'`, `source_id` y
   su UUID, y quedan de solo lectura. La importación no invoca el gateway de Health Connect.
 - Tras una importación con altas, `SleepTrackingController.reloadAfterHistoryImport`
   relee la fuente elegida y actualiza el contador de pendientes. En `Local` el historial y
   el resumen se actualizan; en `Google Health` las filas importadas aún no aparecen hasta
-  que el usuario las envíe con `Add`.
+  que el usuario las envíe con `Send local history`.
 - Auto-backup de Android: el manifiesto declara `fullBackupContent` (API 30 y anteriores)
   y `dataExtractionRules` (API 31+) con la base `app_flutter/sleepy3.sqlite` y sus
   archivos `-wal`, `-shm` y `-journal` en el dominio `root`. Las reglas se prueban con
@@ -1946,7 +1946,7 @@ dart run build_runner build
 - Fuente `Local`:
   - Drift es la fuente de verdad. Home y Stats no leen Health Connect.
   - `Sleep` y `Wake` no escriben en Health Connect.
-  - Las acciones manuales `Sync`, `Add` e `Import` siguen disponibles.
+   - Las acciones manuales `Send local history` e `Import` siguen disponibles.
   - Editar una sesión que ya está en Health Connect actualiza la copia local primero y
     después el mismo registro con su `clientRecordId` y una versión mayor. Si falla, la
     fila queda pendiente y se reintenta; el reintento automático de `Local` solo procesa
@@ -1986,9 +1986,8 @@ dart run build_runner build
   rango que nunca llegaron a Health Connect se purgan al arrancar; una fila ya sincronizada
   puede corregirse con el editor y el reintento la vuelve a subir con la duración válida.
 - Acciones de copia:
-  - `Sync`: sube la sesión `origin='local'` pendiente más reciente.
-  - `Add`: sube todas las `origin='local'` pendientes, de la más antigua a la más reciente,
-    e incluye las bloqueadas por una importación de historial. Al confirmar la escritura,
+   - `Send local history`: sube todas las `origin='local'` pendientes, de la más antigua a
+     la más reciente, e incluye las bloqueadas por una importación de historial. Al confirmar la escritura,
     el bloqueo se limpia. Es la única acción que envía filas importadas.
   - `Import`: lee las sesiones de Health Connect y las añade o actualiza en local.
   - La descarga deduplica por `health_record_id` y, si falta, por inicio y fin exactos.
@@ -2098,7 +2097,7 @@ dart run tool/generate_brand_assets.dart
   idioma `English`/`Español` sin opción `System` (el primer arranque resuelve y guarda el
   del teléfono), su aplicación a reloj, historial y selectores de hora, fuente
   `Local`/`Google Health`, diálogo de fuente, estado de conexión, `Connect`/`Install`,
-  `Import`/`Sync`/`Add`, primer cambio con aviso de copia, permiso denegado, versión
+  `Import`/`Send local history`, cambio de fuente con aviso de copia, permiso denegado, versión
   oculta si no está disponible, página de licencias, semántica, migraciones v1→v2, v2→v3,
   v3→v4, v4→v5 y v5→v6, y layout a 360 dp con texto al 200 %.
 - Recordatorios: valor por defecto desactivado a las 22:00, ida y vuelta en `preferences`,
@@ -2137,7 +2136,7 @@ dart run tool/generate_brand_assets.dart
   horas exactas, UUID y client id, duplicados dentro del archivo, segunda importación sin
   altas, importación de copias descargadas de solo lectura, aviso de solo lectura cuando el
   archivo no trae filas locales, filas locales bloqueadas que el reintento automático
-  ignora, `Add` que las envía y desbloquea, ausencia de llamadas a Health Connect durante la
+  ignora, `Send local history` que las envía y desbloquea, ausencia de llamadas a Health Connect durante la
   importación, resultado con añadidas/omitidas/fallidas, actualización de la lista tras
   importar, filas apiladas al 200 % de texto, español y las reglas de auto-backup del
   manifiesto.
@@ -2204,7 +2203,7 @@ dart run tool/generate_brand_assets.dart
   Ajustes con el interruptor `Sleep in progress`, activado por defecto.
 - Health Connect: permisos de sueño e historial, lectura y escritura, cola de pendientes,
   reintento al abrir o volver a la app, banner de pendientes, acciones
-  `Import`/`Sync`/`Add`, actualización del mismo registro tras una edición, borrado
+  `Import`/`Send local history`, actualización del mismo registro tras una edición, borrado
   propagado y fallback de 30 días en los rangos largos de Stats.
 - Builds debug (`com.sleepy3.app.debug`) y release firmada que conviven en el dispositivo.
 - Icono de launcher adaptativo con capa monocroma y splash de marca con zoom out, en

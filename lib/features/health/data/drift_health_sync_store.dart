@@ -86,20 +86,6 @@ class DriftHealthSyncStore implements HealthSyncStore {
   }
 
   @override
-  Future<StoredSleepSession?> loadLatestPendingUpload() async {
-    final row =
-        await (_db.select(_db.sleepSessions)
-              ..where(_isPending)
-              ..orderBy([
-                (row) => OrderingTerm.desc(row.startedAtMillis),
-                (row) => OrderingTerm.desc(row.id),
-              ])
-              ..limit(1))
-            .getSingleOrNull();
-    return row == null ? null : _toDomain(row);
-  }
-
-  @override
   Future<void> markUploadAttempt(int rowId, int version) async {
     await (_db.update(_db.sleepSessions)..where((row) => row.id.equals(rowId)))
         .write(SleepSessionsCompanion(healthRecordVersion: Value(version)));

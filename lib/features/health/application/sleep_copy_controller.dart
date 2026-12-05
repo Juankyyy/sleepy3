@@ -9,9 +9,6 @@ import 'sleep_copy_service.dart';
 
 /// The copy action a person asked for in Settings.
 enum SleepCopyAction {
-  /// Send the most recent pending local session to Health Connect.
-  syncLast,
-
   /// Send every pending local session to Health Connect, oldest first.
   uploadAll,
 
@@ -68,8 +65,6 @@ class SleepCopyController extends Notifier<SleepCopyState> {
   @override
   SleepCopyState build() => const SleepCopyState();
 
-  Future<CopyResult> syncLastSession() => run(SleepCopyAction.syncLast);
-
   Future<CopyResult> uploadAllPreviousSessions() =>
       run(SleepCopyAction.uploadAll);
 
@@ -91,7 +86,6 @@ class SleepCopyController extends Notifier<SleepCopyState> {
     CopyResult result;
     try {
       result = switch (action) {
-        SleepCopyAction.syncLast => await service.syncLastSession(),
         SleepCopyAction.uploadAll => await service.uploadAllPreviousSessions(),
         SleepCopyAction.downloadAll =>
           await service.downloadAllFromHealthConnect(),

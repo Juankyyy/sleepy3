@@ -376,7 +376,7 @@ class SleepSessionRow extends DataClass implements Insertable<SleepSessionRow> {
   final bool healthSyncSkipped;
 
   /// Set by a history import. Automatic retries skip blocked rows; only an
-  /// explicit `Add` may upload them.
+  /// explicit upload may send them to Health Connect.
   final bool healthSyncBlocked;
 
   /// `local` for sessions started in Sleepy3, `healthConnect` for downloads.

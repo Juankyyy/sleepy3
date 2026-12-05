@@ -194,8 +194,8 @@ lib/
   is never included. Import previews new, duplicate and invalid entries, deduplicates by
   exact times, Health Connect UUID and `healthClientRecordId`, and only writes local rows
   after confirmation. Imported local rows are blocked from automatic uploads
-  (`health_sync_blocked`) and only `Add` sends and clears them; imported downloaded copies
-  keep `origin='healthConnect'`, `source_id` and their UUID and stay read-only. Import never
+  (`health_sync_blocked`) and only `Send local history` sends and clears them; imported
+  downloaded copies keep `origin='healthConnect'`, `source_id` and their UUID and stay read-only. Import never
   calls Health Connect. Android auto-backup includes `app_flutter/sleepy3.sqlite` and its
   journal through `res/xml/backup_rules.xml` and `res/xml/data_extraction_rules.xml`.
 - Sleep data source: `Local` (default) reads only Drift; `Google Health` reads all

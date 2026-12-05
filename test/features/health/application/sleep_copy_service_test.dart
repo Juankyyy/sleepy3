@@ -53,42 +53,11 @@ void main() {
       );
     }
 
-    test('sync last does nothing when there are no pending sessions', () async {
-      create();
-
-      final result = await service.syncLastSession();
-
-      expect(result.total, 0);
-      expect(result.added, 0);
-      expect(gateway.writes, isEmpty);
-      expect(gateway.permissionRequestCalls, 0);
-    });
-
-    test('sync last uploads only the newest pending session', () async {
-      create();
-      final older = store.addLocal(session(olderStart, olderEnd));
-      final newer = store.addLocal(session(newerStart, newerEnd));
-
-      final result = await service.syncLastSession();
-
-      expect(result.total, 1);
-      expect(result.added, 1);
-      expect(gateway.writes.single.startedAt, newerStart);
-      expect(
-        store.rows.firstWhere((row) => row.id == older.id).isPendingUpload,
-        isTrue,
-      );
-      expect(
-        store.rows.firstWhere((row) => row.id == newer.id).healthSyncedAt,
-        now,
-      );
-    });
-
-    test('sync last marks a zero duration session as skipped', () async {
+    test('sending history marks a zero duration session as skipped', () async {
       create();
       store.addLocal(session(olderStart, olderStart));
 
-      final result = await service.syncLastSession();
+      final result = await service.uploadAllPreviousSessions();
 
       expect(result.total, 1);
       expect(result.skipped, 1);
@@ -97,14 +66,14 @@ void main() {
     });
 
     test(
-      'sync last asks for write access and fails cleanly when denied',
+      'sending history asks for write access and fails cleanly when denied',
       () async {
         create();
         gateway.writePermission = false;
         gateway.grantWriteOnRequest = false;
         store.addLocal(session(olderStart, olderEnd));
 
-        final result = await service.syncLastSession();
+        final result = await service.uploadAllPreviousSessions();
 
         expect(result.failure, SleepCopyFailure.permissionDenied);
         expect(result.added, 0);
@@ -114,23 +83,26 @@ void main() {
       },
     );
 
-    test('sync last reports unavailable and outdated Health Connect', () async {
-      create();
-      store.addLocal(session(olderStart, olderEnd));
+    test(
+      'sending history reports unavailable and outdated Health Connect',
+      () async {
+        create();
+        store.addLocal(session(olderStart, olderEnd));
 
-      gateway.availability = HealthConnectAvailability.unavailable;
-      expect(
-        (await service.syncLastSession()).failure,
-        SleepCopyFailure.unavailable,
-      );
+        gateway.availability = HealthConnectAvailability.unavailable;
+        expect(
+          (await service.uploadAllPreviousSessions()).failure,
+          SleepCopyFailure.unavailable,
+        );
 
-      gateway.availability = HealthConnectAvailability.updateRequired;
-      expect(
-        (await service.syncLastSession()).failure,
-        SleepCopyFailure.updateRequired,
-      );
-      expect(gateway.writes, isEmpty);
-    });
+        gateway.availability = HealthConnectAvailability.updateRequired;
+        expect(
+          (await service.uploadAllPreviousSessions()).failure,
+          SleepCopyFailure.updateRequired,
+        );
+        expect(gateway.writes, isEmpty);
+      },
+    );
 
     test('add all uploads pending sessions oldest first', () async {
       create();
@@ -197,17 +169,6 @@ void main() {
       expect(store.markedUploaded, containsAll([imported.id, pending.id]));
       expect(store.rows.every((row) => !row.healthSyncBlocked), isTrue);
       expect(store.rows.every((row) => row.healthSyncedAt == now), isTrue);
-    });
-
-    test('sync last ignores imported blocked sessions', () async {
-      create();
-      store.addLocal(session(olderStart, olderEnd), blocked: true);
-
-      final result = await service.syncLastSession();
-
-      expect(result.total, 0);
-      expect(gateway.writes, isEmpty);
-      expect(gateway.permissionRequestCalls, 0);
     });
 
     test('add all keeps going after a partial failure', () async {

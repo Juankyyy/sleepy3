@@ -348,32 +348,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sourceHealth => 'Google Health';
 
   @override
-  String get copyLocalSessionsTitle => '¿Copiar las sesiones locales?';
-
-  @override
-  String localSessionsNotInHealth(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count sesiones locales aún no están en Google Health.',
-      one: '1 sesión local aún no está en Google Health.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get sync => 'Sincronizar';
-
-  @override
-  String get add => 'Añadir';
-
-  @override
-  String get syncRecentSupport => 'Envía la más reciente.';
-
-  @override
-  String get addAllSupport => 'Envía todas las sesiones locales.';
-
-  @override
   String get status => 'Estado';
 
   @override
@@ -421,11 +395,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get installSupport => 'Obtén o actualiza Health Connect.';
 
   @override
-  String get syncSupport => 'Envía la sesión local más reciente.';
+  String get sendLocalHistory => 'Enviar historial local';
 
   @override
-  String get addSupport =>
-      'Envía las sesiones locales que no estén en Google Health.';
+  String get sendLocalHistorySupport =>
+      'Copia las sesiones pendientes a Google Health.';
 
   @override
   String get healthPermissionReadWrite =>
@@ -1331,40 +1305,31 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta sesión se solapa con la sesión en curso.';
 
   @override
-  String get copySyncLastTitle => '¿Sincronizar la última sesión?';
-
-  @override
-  String get copyAddAllTitle => '¿Añadir todas las sesiones anteriores?';
+  String get sendLocalHistoryTitle => '¿Enviar historial local?';
 
   @override
   String get copyDownloadTitle => '¿Descargar desde Google Health?';
 
   @override
-  String get copySyncLastBody =>
-      'Envía la sesión local más reciente a Google Health.';
+  String get sendLocalHistoryBody =>
+      'Se copiarán a Google Health las sesiones locales pendientes, incluidas las importadas desde una copia de seguridad. Tu fuente de datos seguirá siendo la misma.';
 
   @override
-  String get copyAddAllBody =>
-      'Envía todas las sesiones locales que aún no estén en Google Health. Las sesiones que ya añadiste manualmente a Google Health pueden aparecer dos veces.';
+  String get sendLocalHistoryDuplicates =>
+      'Las sesiones que ya añadiste manualmente a Google Health pueden aparecer dos veces.';
 
   @override
   String get copyDownloadBody =>
       'Añade todas las sesiones de sueño de Google Health a la copia local. Las sesiones locales no cambian. Google Health también pedirá acceso a tu historial completo; si no lo concedes, solo se descargarán los últimos 30 días.';
 
   @override
-  String get copySyncAction => 'Sincronizar';
-
-  @override
-  String get copyAddAllAction => 'Añadir todo';
+  String get sendHistoryAction => 'Enviar historial';
 
   @override
   String get copyDownloadAction => 'Descargar todo';
 
   @override
-  String get copySyncingSession => 'Sincronizando la sesión.';
-
-  @override
-  String get copySyncingSessions => 'Sincronizando sesiones.';
+  String get copySendingSessions => 'Enviando sesiones…';
 
   @override
   String get copyDownloadingSessions => 'Descargando sesiones.';
@@ -1376,7 +1341,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get copyCouldNotDownload => 'No se pudo descargar';
 
   @override
-  String get copyCouldNotSync => 'No se pudo sincronizar';
+  String get copyCouldNotSend => 'No se pudo enviar el historial';
 
   @override
   String get copySomeFailed => 'Algunas sesiones no se copiaron';
@@ -1385,7 +1350,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get copyDownloadComplete => 'Descarga completada';
 
   @override
-  String get copySyncComplete => 'Sincronización completada';
+  String get copySendComplete => 'Historial enviado';
+
+  @override
+  String get copyNoSessionsSent => 'No se enviaron sesiones';
 
   @override
   String get copyNoSessions30Days =>
@@ -1396,7 +1364,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'No hay sesiones de sueño en Google Health.';
 
   @override
-  String get copyNoLocalSessions => 'No hay sesiones locales para sincronizar.';
+  String get copyNoLocalSessions => 'No hay sesiones pendientes de enviar.';
 
   @override
   String copySessionsSent(int count) {
@@ -1613,7 +1581,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get historyImportAddLater =>
-      'Usa Añadir en Google Health para enviarlas más adelante.';
+      'Usa Enviar historial local en la sección Google Health para enviarlas más adelante.';
 
   @override
   String get historyImportReadOnlyCopies =>

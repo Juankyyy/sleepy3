@@ -46,17 +46,17 @@ void main() {
     SleepCopyState state() => container.read(sleepCopyControllerProvider);
 
     test(
-      'sync last records the result and refreshes the sync status',
+      'sending history records the result and refreshes the sync status',
       () async {
         create();
         store.addLocal(SleepSession(startedAt: startedAt, endedAt: endedAt));
 
-        final result = await controller().syncLastSession();
+        final result = await controller().uploadAllPreviousSessions();
 
         expect(result.added, 1);
         expect(result.failure, isNull);
         expect(state().running, isNull);
-        expect(state().lastAction, SleepCopyAction.syncLast);
+        expect(state().lastAction, SleepCopyAction.uploadAll);
         expect(state().lastResult, same(result));
         expect(state().lastError, isNull);
 
@@ -82,7 +82,7 @@ void main() {
       final loadsBefore = sleepStore.closedLoads;
 
       store.addLocal(SleepSession(startedAt: startedAt, endedAt: endedAt));
-      final result = await controller().syncLastSession();
+      final result = await controller().uploadAllPreviousSessions();
 
       expect(result.added, 1);
       expect(sleepStore.closedLoads, greaterThan(loadsBefore));

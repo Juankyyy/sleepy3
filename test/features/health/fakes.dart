@@ -505,12 +505,6 @@ class FakeHealthSyncStore implements HealthSyncStore {
   }
 
   @override
-  Future<StoredSleepSession?> loadLatestPendingUpload() async {
-    final pending = await loadPendingUploads();
-    return pending.isEmpty ? null : pending.last;
-  }
-
-  @override
   Future<void> markUploadAttempt(int rowId, int version) async {
     _replace(
       rowId,

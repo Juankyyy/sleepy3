@@ -77,7 +77,7 @@ class SleepHistoryImportResult {
 /// The service never calls Health Connect: the caller passes the history that
 /// is visible in Stats, which may come from the local database or from the
 /// selected Google Health source. New sessions are stored locally and stay
-/// there until the user explicitly sends them with `Add`. Exported downloaded
+/// there until the user explicitly sends them to Google Health. Exported downloaded
 /// copies keep their record identity and read-only status so a restore is
 /// faithful to the original.
 class SleepHistoryTransferService {

@@ -484,7 +484,7 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
   ///
   /// The imported rows are local, so Google Health mode will not show them in
   /// its list; the read keeps that source consistent and the pending count
-  /// tells Settings how many sessions are waiting for an explicit `Add`.
+  /// tells Settings how many sessions are waiting for an upload.
   Future<void> reloadAfterHistoryImport() async {
     await reloadHistory();
     await _refreshHealthPendingCount();
