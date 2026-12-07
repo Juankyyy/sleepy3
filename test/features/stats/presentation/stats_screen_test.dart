@@ -189,6 +189,13 @@ void main() {
     );
     expect(advanced.variant, M3EIconButtonVariant.tonal);
     expect(advanced.tooltip, 'View advanced stats');
+
+    await openAdvanced(tester);
+
+    final average = inAdvanced(find.text('Average sleep'));
+    expect(average.hitTestable(), findsOneWidget);
+    expect(inAdvanced(find.text('7h 21m')), findsOneWidget);
+    expect(inAdvanced(find.byType(SleepDurationChart)), findsNothing);
   });
 
   testWidgets('shows the sleep window chart when selected', (tester) async {
@@ -1215,6 +1222,7 @@ void main() {
 
     await openAdvanced(tester);
 
+    expect(inAdvanced(find.byType(StatsHeroCard)), findsNothing);
     expect(inAdvanced(find.text('Sleep duration')), findsOneWidget);
     expect(inAdvanced(find.text('Sleep window')), findsOneWidget);
     expect(inAdvanced(find.text('By weekday')), findsOneWidget);

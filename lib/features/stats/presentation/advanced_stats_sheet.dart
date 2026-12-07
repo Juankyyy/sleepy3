@@ -22,6 +22,7 @@ import 'charts/chart_format.dart';
 import 'charts/sleep_duration_chart.dart';
 import 'charts/sleep_window_chart.dart';
 import 'charts/weekday_chart.dart';
+import 'widgets/stats_hero_card.dart';
 import 'widgets/stats_insights_card.dart';
 import 'widgets/stats_metrics_card.dart';
 import 'widgets/stats_range_selector.dart';
@@ -44,8 +45,8 @@ const _sheetMaxWidth = 640.0;
 /// The resting preview height of the advanced sheet.
 ///
 /// M3 caps a modal sheet's initial position at 50 % of the screen. Sleepy3
-/// opens the advanced dashboard at 70 % so the four metrics and the start of
-/// the first chart are visible without covering almost the whole summary. This
+/// opens the advanced dashboard at 70 % to preview the first blocks without
+/// covering almost the whole summary. This
 /// is a Sleepy3 design decision, not a Material rule. The sheet can still be
 /// dragged to full height or down to close.
 const _sheetInitialSize = 0.70;
@@ -141,9 +142,9 @@ class AdvancedStatsSheet extends ConsumerWidget {
                     goal: goal,
                   );
                   // The block in the summary is not repeated in the sheet.
-                  // Average sleep never lived in the sheet, so selecting it
-                  // keeps all five advanced blocks.
                   final blocks = <Widget>[
+                    if (summaryOption != StatsSummaryOption.averageSleep)
+                      StatsHeroCard(insights: insights),
                     if (summaryOption != StatsSummaryOption.keyMetrics)
                       StatsMetricsCard(insights: insights, goal: goal),
                     if (summaryOption != StatsSummaryOption.sleepDuration)

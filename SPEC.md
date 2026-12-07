@@ -350,11 +350,10 @@ Reglas:
   cinco filtros de rango, un único bloque de resumen configurable y el historial. El
   bloque se elige con la tarjeta `Stats summary` de `Settings` entre `Average sleep`, `Key
   metrics`, `Sleep duration`, `Sleep window`, `By weekday` y `Key data`. Solo se muestra
-  uno; el valor inicial es `Sleep duration`. Las cuatro métricas completas, los tres
-  gráficos y los insights siguen viviendo en una modal sheet arrastrable que se abre
-  desde esa acción, pero la hoja omite el bloque que ya está en el resumen para no
-  repetirlo. Si el bloque es `Average sleep`, la hoja mantiene los cinco bloques
-  avanzados porque el hero no forma parte de ella. El historial no se mueve a la hoja.
+  uno; el valor inicial es `Sleep duration`. La modal sheet arrastrable muestra los
+  otros cinco bloques y omite el que ya está en el resumen. Cuando `Average sleep`
+  está en la hoja, es el primer bloque después de los filtros y del aviso de historial
+  si está visible. El historial no se mueve a la hoja.
   El FAB y el pull-to-refresh no cambian.
 - `View advanced stats` abre una modal sheet con scrim y esquinas superiores de 28 dp.
   En compacto abre al 70 % de la altura; al llegar a pantalla completa deja 72 dp arriba.
@@ -363,8 +362,8 @@ Reglas:
   completa, hacia abajo hasta el 70 % y, pasando el umbral, cerrarla. El header (título,
   rango y aspa) queda fijo y el contenido usa un único scroll. El aspa, tocando el scrim
   o con atrás también cierran. El 70 % inicial es una decisión de diseño: M3 limita la
-  posición inicial de una modal sheet al 50 %; aquí se prioriza que las cuatro métricas y
-  el inicio del primer gráfico se vean sin cubrir casi todo el resumen.
+  posición inicial de una modal sheet al 50 %; aquí se prioriza que se vean los primeros
+  bloques sin cubrir casi todo el resumen.
 - Rangos: `Week` (7 días), `Month` (30), `3 months` (90), `Year` (365 rolling) y `All`
   (todo el historial cerrado). Son filter chips M3 de selección única con check leading;
   por defecto se abre en `Week`. `Year` son los últimos 365 días, no el año natural.

@@ -30,7 +30,7 @@ Already use Obtainium? Add Sleepy3 to get updates directly from GitHub.
 ## Features
 
 - **Simple sleep tracking.** Start a session with one tap and see how much time has passed as it runs.
-- **Sleep stats and goals.** See how long you sleep, when you go to bed and wake up, and how often you meet your goal.
+- **Sleep stats and goals.** See your average sleep, bedtime, wake time, and how often you meet your goal. Choose one block for the Stats summary; open **Advanced stats** for the rest.
 - **Editable history.** Correct your own sessions or add a night you forgot to track.
 - **Optional notifications.** Set a bedtime reminder or check your live sleep timer in a silent notification.
 - **Local by default.** Track offline without an account, connect to Health Connect if you want, or export and import your history.
