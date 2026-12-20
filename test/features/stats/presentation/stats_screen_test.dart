@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -11,6 +14,7 @@ import 'package:sleepy3/features/health/application/health_sync_store_provider.d
 import 'package:sleepy3/features/health/application/sleep_data_source_controller.dart';
 import 'package:sleepy3/features/health/domain/health_sleep_session.dart';
 import 'package:sleepy3/features/health/domain/sleep_data_source.dart';
+import 'package:sleepy3/features/settings/application/settings_providers.dart';
 import 'package:sleepy3/features/settings/application/sleep_goal_controller.dart';
 import 'package:sleepy3/features/sleep_tracking/application/sleep_tracking_controller.dart';
 import 'package:sleepy3/features/sleep_tracking/domain/sleep_goal.dart';
@@ -23,6 +27,7 @@ import 'package:sleepy3/features/stats/presentation/charts/sleep_duration_chart.
 import 'package:sleepy3/features/stats/presentation/charts/sleep_window_chart.dart';
 import 'package:sleepy3/features/stats/presentation/charts/weekday_chart.dart';
 import 'package:sleepy3/features/stats/presentation/stats_screen.dart';
+import 'package:sleepy3/features/stats/presentation/widgets/monthly_recap_button.dart';
 import 'package:sleepy3/features/stats/presentation/widgets/sleep_history_list.dart';
 import 'package:sleepy3/features/stats/presentation/widgets/stats_hero_card.dart';
 import 'package:sleepy3/features/stats/presentation/widgets/stats_insights_card.dart';
@@ -30,6 +35,7 @@ import 'package:sleepy3/features/stats/presentation/widgets/stats_metrics_card.d
 import 'package:sleepy3/l10n/l10n.dart';
 
 import '../../health/fakes.dart';
+import '../../settings/fakes.dart';
 import '../../sleep_tracking/fakes.dart';
 
 void main() {
@@ -52,11 +58,15 @@ void main() {
     double textScale = 1,
     Locale locale = const Locale('en'),
     FakeSleepSessionStore? store,
+    FakeSettingsStore? settings,
+    bool? debugRecapResetEnabled,
     SleepDataSource source = SleepDataSource.local,
     FakeHealthConnectGateway? gateway,
     FakeHealthSyncStore? healthSyncStore,
     FakeAppInfoGateway? appInfo,
     bool dark = false,
+    bool amoled = false,
+    bool reduceMotion = false,
     bool settle = true,
     StatsSummaryOption summaryOption = StatsSummaryOption.averageSleep,
     Duration goal = defaultSleepGoal,
@@ -70,15 +80,25 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     final sleepStore = store ?? FakeSleepSessionStore(snapshot: initial);
-    final data = dark ? Sleepy3Theme.dark() : Sleepy3Theme.light();
+    final settingsStore = settings ?? FakeSettingsStore();
+    final data = amoled
+        ? Sleepy3Theme.amoled()
+        : Sleepy3Theme.forBrightness(dark ? Brightness.dark : Brightness.light);
     await tester.pumpWidget(
       Builder(
         builder: (context) {
           return MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(alwaysUse24HourFormat: use24HourFormat),
+            data: MediaQuery.of(context).copyWith(
+              alwaysUse24HourFormat: use24HourFormat,
+              disableAnimations: reduceMotion,
+            ),
             child: ProviderScope(
               overrides: [
+                settingsStoreProvider.overrideWithValue(settingsStore),
+                if (debugRecapResetEnabled != null)
+                  recapDebugResetEnabledProvider.overrideWithValue(
+                    debugRecapResetEnabled,
+                  ),
                 sleepClockProvider.overrideWithValue(clock),
                 sleepSessionStoreProvider.overrideWithValue(sleepStore),
                 initialSleepSnapshotProvider.overrideWithValue(
@@ -151,6 +171,350 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  final recapButton = find.byKey(const Key('monthly-recap-button'));
+  final recapSheen = find.byKey(
+    const Key('monthly-recap-sheen'),
+    skipOffstage: false,
+  );
+
+  Future<void> openRecap(WidgetTester tester) async {
+    await tester.ensureVisible(recapButton);
+    await tester.pump();
+    await tester.tap(recapButton);
+    await tester.pumpAndSettle();
+  }
+
+  for (final mode in ['light', 'dark', 'AMOLED']) {
+    testWidgets('pending recap sheen is visible and readable in $mode', (
+      tester,
+    ) async {
+      await pumpStats(
+        tester,
+        clock: () => DateTime(2026, 10, 21, 10),
+        initial: SleepSnapshot(
+          closedSessions: [
+            closed(DateTime(2026, 9, 29, 22), DateTime(2026, 9, 30, 6)),
+          ],
+        ),
+        dark: mode == 'dark',
+        amoled: mode == 'AMOLED',
+        settle: false,
+      );
+      await tester.pump();
+      await tester.pump();
+      final scheme = M3ETheme.of(tester.element(recapButton)).colorScheme;
+      final decoration = tester.widget<M3EButton>(recapButton).decoration!;
+      final background = decoration.backgroundColor!.resolve({})!;
+      final foreground = decoration.foregroundColor!.resolve({})!;
+      expect(background, scheme.primary);
+      expect(foreground, scheme.onPrimary);
+
+      Future<Color> sampleFill() async {
+        final layer =
+            tester.renderObject(recapSheen).parent as RenderRepaintBoundary;
+        return (await tester.runAsync(() async {
+          final image = await layer.toImage();
+          try {
+            final pixels = (await image.toByteData(
+              format: ui.ImageByteFormat.rawStraightRgba,
+            ))!;
+            // Sample above the label, in the middle of the button width.
+            final offset =
+                4 * (image.width * (image.height ~/ 6) + image.width ~/ 2);
+            final overlay = Color.fromARGB(
+              pixels.getUint8(offset + 3),
+              pixels.getUint8(offset),
+              pixels.getUint8(offset + 1),
+              pixels.getUint8(offset + 2),
+            );
+            return Color.alphaBlend(overlay, background);
+          } finally {
+            image.dispose();
+          }
+        }))!;
+      }
+
+      final restingFill = await sampleFill();
+      await tester.pump(const Duration(seconds: 2));
+      final sheenFill = await sampleFill();
+      expect(restingFill, background);
+      final luminanceChange =
+          sheenFill.computeLuminance() - restingFill.computeLuminance();
+      expect(
+        mode == 'light' ? luminanceChange : -luminanceChange,
+        greaterThan(0.08),
+      );
+      for (final fill in [restingFill, sheenFill]) {
+        final fillLuminance = fill.computeLuminance();
+        final textLuminance = foreground.computeLuminance();
+        final contrast =
+            (math.max(fillLuminance, textLuminance) + 0.05) /
+            (math.min(fillLuminance, textLuminance) + 0.05);
+        expect(contrast, greaterThanOrEqualTo(4.5));
+      }
+    });
+  }
+
+  testWidgets('opens monthly stories beside advanced stats at large text', (
+    tester,
+  ) async {
+    await pumpStats(
+      tester,
+      clock: () => DateTime(2026, 10, 21, 10),
+      initial: SleepSnapshot(
+        closedSessions: [
+          ...sessions,
+          closed(DateTime(2026, 9, 29, 22), DateTime(2026, 9, 30, 6)),
+          closed(DateTime(2026, 9, 28, 22), DateTime(2026, 9, 29, 5)),
+        ],
+      ),
+      size: const Size(320, 640),
+      textScale: 2,
+      amoled: true,
+      reduceMotion: true,
+    );
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byKey(const Key('advanced-stats-button'))).dx -
+          tester.getTopRight(recapButton).dx,
+      16,
+    );
+    final button = tester.widget<M3EButton>(recapButton);
+    expect(
+      button.decoration?.textStyle?.fontFamily,
+      Sleepy3Theme.brandFontFamily,
+    );
+    expect(
+      button.decoration?.textStyle?.fontSize,
+      M3ETheme.of(tester.element(recapButton))
+          .typography
+          .baseline
+          .labelLarge
+          .fontSize,
+    );
+    final scheme = Sleepy3Theme.amoled().colorScheme;
+    expect(button.decoration?.foregroundColor?.resolve({}), scheme.onPrimary);
+    expect(button.decoration?.backgroundColor?.resolve({}), scheme.primary);
+    expect(tester.widget<M3EButton>(recapButton).style, M3EButtonStyle.filled);
+    expect(find.text('Recap'), findsOneWidget);
+    expect(recapSheen, findsNothing);
+    await openRecap(tester);
+
+    expect(find.text('Monthly recap'), findsOneWidget);
+    expect(find.text('2 of 30 nights recorded'), findsOneWidget);
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      Sleepy3Theme.amoledBackground,
+    );
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nights you hit your goal'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your longest night'), findsOneWidget);
+    await tester.tap(find.text('Previous'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nights you hit your goal'), findsOneWidget);
+    await tester.tap(find.byIcon(M3EIcons.close));
+    await tester.pumpAndSettle();
+    final selected = tester.widget<M3EChip>(
+      find.ancestor(of: find.text('Month'), matching: find.byType(M3EChip)),
+    );
+    expect(selected.selected, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('finishing marks only that month seen and keeps it replayable', (
+    tester,
+  ) async {
+    final settings = FakeSettingsStore();
+    var now = DateTime(2026, 10, 31, 23, 59, 55);
+    final initial = SleepSnapshot(
+      closedSessions: [
+        ...sessions,
+        closed(DateTime(2026, 9, 29, 22), DateTime(2026, 9, 30, 6)),
+      ],
+    );
+    await pumpStats(
+      tester,
+      clock: () => now,
+      initial: initial,
+      settings: settings,
+      settle: false,
+    );
+    await tester.pump();
+    expect(recapSheen, findsOneWidget);
+    await tester.pump(const Duration(seconds: 9));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await openRecap(tester);
+    expect(recapSheen, findsNothing);
+    await tester.tap(find.byIcon(M3EIcons.close));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(recapSheen, findsOneWidget);
+    expect(settings.seenRecapMonths, isEmpty);
+    expect(
+      tester.widget<M3EButton>(recapButton).tooltip,
+      'View new monthly recap',
+    );
+
+    await openRecap(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(settings.seenRecapMonths, {'2026-09'});
+    expect(recapSheen, findsNothing);
+    expect(
+      tester.widget<M3EButton>(recapButton).style,
+      M3EButtonStyle.outlined,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await pumpStats(
+      tester,
+      clock: () => now,
+      initial: initial,
+      settings: settings,
+    );
+    expect(
+      tester.widget<M3EButton>(recapButton).tooltip,
+      'Rewatch monthly recap',
+    );
+    await openRecap(tester);
+    expect(find.text('September 2026'), findsOneWidget);
+
+    now = DateTime(2026, 11, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('September 2026'), findsOneWidget);
+    await tester.tap(find.byIcon(M3EIcons.close));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.widget<M3EButton>(recapButton).tooltip,
+      'View new monthly recap',
+    );
+    await openRecap(tester);
+    expect(find.text('October 2026'), findsOneWidget);
+  });
+
+  testWidgets('debug long press restores the pending recap and its sheen', (
+    tester,
+  ) async {
+    final settings = FakeSettingsStore()..seenRecapMonths.add('2026-08');
+    await pumpStats(
+      tester,
+      clock: () => DateTime(2026, 10, 21, 10),
+      settings: settings,
+      settle: false,
+      initial: SleepSnapshot(
+        closedSessions: [
+          closed(DateTime(2026, 9, 29, 22), DateTime(2026, 9, 30, 6)),
+        ],
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<M3EButton>(recapButton).onLongPress, isNull);
+    await openRecap(tester);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<M3EButton>(recapButton).style,
+      M3EButtonStyle.outlined,
+    );
+
+    await tester.longPress(recapButton);
+    await tester.pump();
+    await tester.pump();
+    expect(settings.seenRecapMonths, {'2026-08'});
+    expect(tester.widget<M3EButton>(recapButton).style, M3EButtonStyle.filled);
+    expect(recapSheen, findsOneWidget);
+    await openRecap(tester);
+    expect(find.text('September 2026'), findsOneWidget);
+  });
+
+  testWidgets('with debug reset disabled, long press leaves the recap seen', (
+    tester,
+  ) async {
+    final settings = FakeSettingsStore()..seenRecapMonths.add('2026-09');
+    await pumpStats(
+      tester,
+      clock: () => DateTime(2026, 10, 21, 10),
+      settings: settings,
+      debugRecapResetEnabled: false,
+      initial: SleepSnapshot(
+        closedSessions: [
+          closed(DateTime(2026, 9, 29, 22), DateTime(2026, 9, 30, 6)),
+        ],
+      ),
+    );
+    expect(tester.widget<M3EButton>(recapButton).onLongPress, isNull);
+    await tester.longPress(recapButton);
+    await tester.pumpAndSettle();
+    expect(settings.seenRecapMonths, {'2026-09'});
+    expect(
+      tester.widget<M3EButton>(recapButton).style,
+      M3EButtonStyle.outlined,
+    );
+  });
+
+  testWidgets('monthly recap asks for full history only on explicit tap', (
+    tester,
+  ) async {
+    final gateway = FakeHealthConnectGateway(
+      grantHistoryOnRequest: false,
+      sessions: [
+        HealthSleepSession(
+          uuid: 'visible',
+          startedAt: DateTime(2026, 9, 29, 23),
+          endedAt: DateTime(2026, 9, 30, 7),
+        ),
+        HealthSleepSession(
+          uuid: 'older',
+          startedAt: DateTime(2026, 9, 9, 23),
+          endedAt: DateTime(2026, 9, 10, 7),
+        ),
+      ],
+    );
+    await pumpStats(
+      tester,
+      clock: () => DateTime(2026, 10, 21, 10),
+      initial: SleepSnapshot(closedSessions: sessions),
+      source: SleepDataSource.healthConnect,
+      gateway: gateway,
+      reduceMotion: true,
+    );
+    await openRecap(tester);
+    expect(find.text('Partial recap'), findsOneWidget);
+    expect(find.text('1 of 30 nights recorded'), findsOneWidget);
+    expect(gateway.historyPermissionRequestCalls, 0);
+
+    final allow = find.text('Allow full history');
+    await tester.ensureVisible(allow);
+    await tester.pumpAndSettle();
+    await tester.tap(allow);
+    await tester.pumpAndSettle();
+    expect(gateway.historyPermissionRequestCalls, 1);
+    expect(
+      find.text('Google Health needs permission to read older sleep sessions.'),
+      findsOneWidget,
+    );
+
+    gateway.grantHistoryOnRequest = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.tap(allow);
+    await tester.pumpAndSettle();
+    expect(gateway.historyPermissionRequestCalls, 2);
+    expect(find.text('Partial recap'), findsNothing);
+    expect(find.text('2 of 30 nights recorded'), findsOneWidget);
+  });
+
   testWidgets('shows an empty state when there is no history', (tester) async {
     await pumpStats(tester, clock: () => DateTime(2026, 10, 21, 10));
 
@@ -166,6 +530,10 @@ void main() {
     expect(find.text('Average sleep'), findsNothing);
     expect(find.byType(M3EChip), findsNothing);
     expect(find.byKey(const Key('advanced-stats-button')), findsNothing);
+    expect(tester.widget<M3EButton>(recapButton).tooltip, 'Monthly recap');
+    expect(recapSheen, findsNothing);
+    await openRecap(tester);
+    expect(find.text('No nights available'), findsOneWidget);
   });
 
   testWidgets('shows the sleep duration chart as the selected summary block', (
@@ -1000,6 +1368,7 @@ void main() {
       tester,
       clock: () => DateTime(2026, 10, 21, 10),
       initial: SleepSnapshot(closedSessions: older),
+      reduceMotion: true,
     );
 
     expect(
@@ -1643,6 +2012,7 @@ void main() {
         clock: () => DateTime(2026, 10, 21, 10),
         source: SleepDataSource.healthConnect,
         gateway: gateway,
+        reduceMotion: true,
       );
 
       expect(find.text('Wed, Sep 2'), findsNothing);
@@ -1672,6 +2042,7 @@ void main() {
         clock: () => DateTime(2026, 10, 21, 10),
         source: SleepDataSource.healthConnect,
         gateway: gateway,
+        reduceMotion: true,
       );
 
       await tester.tap(find.text('All'));

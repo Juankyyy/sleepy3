@@ -27,6 +27,7 @@ class DriftSettingsStore implements SettingsStore {
   static const _sleepingNotificationEnabledKey =
       'sleep_status_notification_enabled';
   static const _statsSummaryOptionKey = 'stats_summary_option';
+  static const _monthlyRecapSeenPrefix = 'monthly_recap_seen_';
   static const _sleepGoalMinutesKey = 'sleep_goal_minutes';
   static const _sleepStartDelayKey = 'sleep_start_delay_minutes';
   static const _updateDismissedVersionKey = 'update_prompt_dismissed_version';
@@ -120,6 +121,16 @@ class DriftSettingsStore implements SettingsStore {
   @override
   Future<void> saveStatsSummaryOption(StatsSummaryOption option) {
     return _write(_statsSummaryOptionKey, option.name);
+  }
+
+  @override
+  Future<bool> loadMonthlyRecapSeen(String month) async {
+    return await _read('$_monthlyRecapSeenPrefix$month') == 'true';
+  }
+
+  @override
+  Future<void> saveMonthlyRecapSeen(String month, bool seen) {
+    return _write('$_monthlyRecapSeenPrefix$month', seen.toString());
   }
 
   @override

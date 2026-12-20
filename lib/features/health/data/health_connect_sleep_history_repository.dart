@@ -15,7 +15,7 @@ import '../domain/stored_sleep_session.dart';
 /// [syncStore] only adds the local row identity when a copy exists, so the
 /// editor can update that copy. Without the history permission the read stops
 /// at [healthConnectHistoryLimit], matching the window Android enforces.
-class HealthConnectSleepHistoryRepository implements SleepHistoryRepository {
+class HealthConnectSleepHistoryRepository extends SleepHistoryRepository {
   HealthConnectSleepHistoryRepository(
     this._gateway,
     this._clock, {
@@ -38,10 +38,16 @@ class HealthConnectSleepHistoryRepository implements SleepHistoryRepository {
   final HealthSyncStore? syncStore;
 
   @override
-  Future<List<SleepSession>> loadClosedSessions() async {
+  Future<SleepHistorySnapshot> loadHistory() async {
+    if (!await _gateway.hasPermissions()) {
+      throw StateError('Health Connect sleep read permission is unavailable.');
+    }
     final now = _clock();
+    final limitedSince = fullHistory
+        ? null
+        : now.subtract(healthConnectHistoryLimit);
     final records = await _gateway.readSleepSessions(
-      from: fullHistory ? _earliest : now.subtract(healthConnectHistoryLimit),
+      from: limitedSince ?? _earliest,
       // A record from another device can end slightly in the future when the
       // clocks disagree. Include that day so the session is not dropped.
       to: now.add(const Duration(days: 1)),
@@ -54,7 +60,10 @@ class HealthConnectSleepHistoryRepository implements SleepHistoryRepository {
           _toSession(record, localCopies[record.uuid]),
     ]..sort((a, b) => a.startedAt.compareTo(b.startedAt));
 
-    return List.unmodifiable(sessions);
+    return (
+      sessions: List<SleepSession>.unmodifiable(sessions),
+      limitedSince: limitedSince,
+    );
   }
 
   /// Reads every local copy once and indexes it by Health Connect UUID.

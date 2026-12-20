@@ -12,6 +12,9 @@ import 'package:sleepy3/core/notifications/notification_providers.dart';
 import 'package:sleepy3/core/theme/sleepy3_theme.dart';
 import 'package:sleepy3/features/health/application/health_connect_gateway_provider.dart';
 import 'package:sleepy3/features/health/application/health_sync_store_provider.dart';
+import 'package:sleepy3/features/health/application/sleep_data_source_controller.dart';
+import 'package:sleepy3/features/health/domain/health_sleep_session.dart';
+import 'package:sleepy3/features/health/domain/sleep_data_source.dart';
 import 'package:sleepy3/features/settings/application/language_controller.dart';
 import 'package:sleepy3/features/settings/application/sleep_start_delay_controller.dart';
 import 'package:sleepy3/features/settings/application/theme_mode_controller.dart';
@@ -30,6 +33,20 @@ import '../features/health/fakes.dart';
 import '../features/settings/fakes.dart';
 import '../features/sleep_tracking/fakes.dart';
 
+class _DelayedSleepReadGateway extends FakeHealthConnectGateway {
+  _DelayedSleepReadGateway({required super.sessions})
+    : super(historyPermission: true);
+
+  Completer<bool>? readAccess;
+
+  @override
+  Future<bool> hasPermissions({bool read = true, bool write = false}) {
+    final pending = readAccess;
+    if (read && !write && pending != null) return pending.future;
+    return super.hasPermissions(read: read, write: write);
+  }
+}
+
 void main() {
   Future<FakeSettingsStore> pumpApp(
     WidgetTester tester, {
@@ -41,6 +58,8 @@ void main() {
     DateTime Function()? clock,
     FakeSleepingNotificationPresenter? sleepingNotificationPresenter,
     FakeSleepSessionStore? sleepSessionStore,
+    SleepDataSource source = SleepDataSource.local,
+    FakeHealthConnectGateway? healthGateway,
     LocalNotifications? localNotifications,
     Future<void>? splashStartSignal,
   }) async {
@@ -72,8 +91,9 @@ void main() {
             localNotifications ?? FakeNotificationPlatform().build(),
           ),
           healthConnectGatewayProvider.overrideWithValue(
-            FakeHealthConnectGateway(),
+            healthGateway ?? FakeHealthConnectGateway(),
           ),
+          initialSleepDataSourceProvider.overrideWithValue(source),
           healthSyncStoreProvider.overrideWithValue(FakeHealthSyncStore()),
           settingsStoreProvider.overrideWithValue(settingsStore),
           initialThemeModeProvider.overrideWithValue(mode),
@@ -99,6 +119,57 @@ void main() {
     final context = tester.element(find.byType(Sleepy3Shell));
     return MediaQuery.alwaysUse24HourFormatOf(context);
   }
+
+  testWidgets('hides an open recap when sleep read access is revoked', (
+    tester,
+  ) async {
+    final gateway = _DelayedSleepReadGateway(
+      sessions: [
+        HealthSleepSession(
+          uuid: 'previous-month',
+          startedAt: DateTime(2026, 9, 29, 22),
+          endedAt: DateTime(2026, 9, 30, 6),
+        ),
+      ],
+    );
+    await pumpApp(
+      tester,
+      mode: AppThemeMode.light,
+      platformBrightness: Brightness.light,
+      source: SleepDataSource.healthConnect,
+      healthGateway: gateway,
+    );
+    await tester.tap(find.bySemanticsLabel('Stats'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    final recap = find.byKey(const Key('monthly-recap-button'));
+    await tester.ensureVisible(recap);
+    await tester.pump();
+    await tester.tap(recap);
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 30 nights recorded'), findsOneWidget);
+
+    gateway.readAccess = Completer<bool>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    gateway.readPermission = false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('Monthly recap'), findsOneWidget);
+    expect(find.text('1 of 30 nights recorded'), findsNothing);
+    expect(find.text('Your sleep, in hours'), findsNothing);
+
+    gateway.readAccess!.complete(false);
+    gateway.readAccess = null;
+    await tester.pumpAndSettle();
+    expect(find.text("Couldn't load your sleep history"), findsOneWidget);
+    expect(find.text('Your sleep, in hours'), findsNothing);
+    expect(gateway.historyPermission, isTrue);
+
+    gateway.readPermission = true;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 30 nights recorded'), findsOneWidget);
+  });
 
   testWidgets('system follows the platform brightness', (tester) async {
     await pumpApp(

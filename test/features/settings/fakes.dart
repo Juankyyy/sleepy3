@@ -54,6 +54,7 @@ class FakeSettingsStore implements SettingsStore {
   final sleepNotificationPermissionAskedSaves = <bool>[];
   final sleepingNotificationEnabledSaves = <bool>[];
   final statsSummarySaves = <StatsSummaryOption>[];
+  final seenRecapMonths = <String>{};
   final sleepGoalSaves = <Duration>[];
   final updatePromptPreferencesSaves = <UpdatePromptPreferences>[];
 
@@ -61,6 +62,20 @@ class FakeSettingsStore implements SettingsStore {
   Future<AppThemeMode> loadThemeMode() async {
     loads++;
     return mode;
+  }
+
+  @override
+  Future<bool> loadMonthlyRecapSeen(String month) async =>
+      seenRecapMonths.contains(month);
+
+  @override
+  Future<void> saveMonthlyRecapSeen(String month, bool seen) async {
+    if (failWrites) throw StateError('write failed');
+    if (seen) {
+      seenRecapMonths.add(month);
+    } else {
+      seenRecapMonths.remove(month);
+    }
   }
 
   @override

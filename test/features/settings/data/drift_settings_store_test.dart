@@ -31,6 +31,22 @@ void main() {
       expect(await store.loadThemeMode(), AppThemeMode.system);
     });
 
+    test('persists seen recaps independently by month', () async {
+      expect(await store.loadMonthlyRecapSeen('2026-12'), isFalse);
+      await store.saveMonthlyRecapSeen('2026-12', true);
+      await store.saveMonthlyRecapSeen('2026-12', true);
+      final reopened = DriftSettingsStore(database);
+      expect(await reopened.loadMonthlyRecapSeen('2026-12'), isTrue);
+      expect(await reopened.loadMonthlyRecapSeen('2027-01'), isFalse);
+      await reopened.saveMonthlyRecapSeen('2027-01', true);
+      expect(await store.loadMonthlyRecapSeen('2026-12'), isTrue);
+      expect(await store.loadMonthlyRecapSeen('2027-01'), isTrue);
+      await store.saveMonthlyRecapSeen('2026-12', false);
+      expect(await reopened.loadMonthlyRecapSeen('2026-12'), isFalse);
+      expect(await reopened.loadMonthlyRecapSeen('2027-01'), isTrue);
+      expect(await database.select(database.preferences).get(), hasLength(2));
+    });
+
     test(
       'sleep start delay defaults to off and persists each choice',
       () async {

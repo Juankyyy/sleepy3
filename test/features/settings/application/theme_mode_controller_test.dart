@@ -183,6 +183,12 @@ class _ControlledSettingsStore implements SettingsStore {
   Future<void> saveStatsSummaryOption(StatsSummaryOption option) async {}
 
   @override
+  Future<bool> loadMonthlyRecapSeen(String month) async => false;
+
+  @override
+  Future<void> saveMonthlyRecapSeen(String month, bool seen) async {}
+
+  @override
   Future<Duration> loadSleepGoal() async => defaultSleepGoal;
 
   @override

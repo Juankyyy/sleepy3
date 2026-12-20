@@ -22,6 +22,135 @@ class AppLocalizationsEn extends AppLocalizations {
   String get retry => 'Retry';
 
   @override
+  String get recapMonthlyTitle => 'Monthly recap';
+
+  @override
+  String get recapButtonLabel => 'Recap';
+
+  @override
+  String get recapNewAction => 'View new monthly recap';
+
+  @override
+  String get recapReplayAction => 'Rewatch monthly recap';
+
+  @override
+  String recapSource(String source) {
+    return 'Source: $source';
+  }
+
+  @override
+  String get recapPartialTitle => 'Partial recap';
+
+  @override
+  String get recapComparisonLimited =>
+      'The available history doesn’t cover the whole previous month.';
+
+  @override
+  String recapStep(int current, int total) {
+    return '$current of $total';
+  }
+
+  @override
+  String recapSpokenStep(String step, String title) {
+    return 'Story $step: $title';
+  }
+
+  @override
+  String get recapPrevious => 'Previous';
+
+  @override
+  String get recapNext => 'Next';
+
+  @override
+  String get recapDone => 'Done';
+
+  @override
+  String get recapEmptyTitle => 'No nights available';
+
+  @override
+  String get recapEmptySupport =>
+      'There are no recorded nights in this period.';
+
+  @override
+  String get recapEmptyPartial =>
+      'There are no recorded nights in the part of this period Sleepy3 can read.';
+
+  @override
+  String get recapSummaryTitle => 'Your sleep, in hours';
+
+  @override
+  String recapCoverage(int recorded, int total) {
+    return '$recorded of $total nights recorded';
+  }
+
+  @override
+  String recapNightlyAverage(String duration) {
+    return '$duration on average per recorded night';
+  }
+
+  @override
+  String get recapGoalTitle => 'Nights you hit your goal';
+
+  @override
+  String recapGoalCount(int met, int recorded) {
+    return '$met of $recorded';
+  }
+
+  @override
+  String recapGoalSupport(String duration) {
+    return 'Your current goal is $duration per night.';
+  }
+
+  @override
+  String recapStreak(int nights) {
+    String _temp0 = intl.Intl.pluralLogic(
+      nights,
+      locale: localeName,
+      other: 'Longest streak: $nights nights in a row',
+      one: 'Longest streak: 1 night',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recapRhythmTitle => 'Your sleep rhythm';
+
+  @override
+  String recapBedtimeValue(String time) {
+    return 'Average bedtime: $time';
+  }
+
+  @override
+  String recapWakeValue(String time) {
+    return 'Average wake time: $time';
+  }
+
+  @override
+  String get recapComparisonTitle => 'Compared with the month before';
+
+  @override
+  String recapLess(String duration) {
+    return '$duration less';
+  }
+
+  @override
+  String recapMore(String duration) {
+    return '$duration more';
+  }
+
+  @override
+  String get recapLessPerNight => 'Less sleep per recorded night on average.';
+
+  @override
+  String get recapMorePerNight => 'More sleep per recorded night on average.';
+
+  @override
+  String get recapSame => 'About the same sleep per recorded night.';
+
+  @override
+  String get recapLongestTitle => 'Your longest night';
+
+  @override
   String get delete => 'Delete';
 
   @override

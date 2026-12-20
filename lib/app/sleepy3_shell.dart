@@ -126,8 +126,8 @@ class _Sleepy3ShellState extends ConsumerState<Sleepy3Shell> {
             index: _selectedIndex,
             children: [
               const SleepHomeScreen(),
-              if (_built.contains(1))
-                const StatsScreen()
+              if (_built.contains(_statsIndex))
+                StatsScreen(isVisible: _selectedIndex == _statsIndex)
               else
                 const SizedBox.shrink(),
               if (_built.contains(2))

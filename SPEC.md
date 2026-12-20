@@ -424,8 +424,36 @@ Reglas:
   deniega, el rango sigue seleccionado, la lectura se limita a los últimos 30 días, un
   banner explica el límite y ofrece `Allow full history`, y los gráficos cambian su apoyo
   por `Last 30 days available` en lugar de afirmar que cubren el rango completo. `Week` y
-  `Month` no piden nada. Al volver del segundo plano se relee el permiso por si el usuario
-  lo cambió en Health Connect.
+  `Month` no piden nada. Al volver del segundo plano se ocultan las sesiones de Google
+  Health mientras se vuelve a comprobar el acceso de lectura y al historial.
+- El botón `Recap`, separado 16 dp a la izquierda de las estadísticas avanzadas y
+  con la tipografía de marca de los títulos a tamaño `labelLarge`,
+  abre las historias a pantalla completa del último mes calendario cerrado. Volver
+  conserva el rango de Stats. Si hay noches y el recap está pendiente, el botón usa
+  relleno `primary` y un reflejo suave que se repite dentro del botón mientras
+  Stats está visible. `Quitar animaciones` conserva el relleno estático.
+  Tras pulsar `Done` en la última
+  historia, se guarda el visto en `preferences` por mes (`monthly_recap_seen_YYYY-MM`).
+  El botón queda sin relleno, con contorno, y permite volver a ver las historias. Salir
+  antes de terminar mantiene el estado pendiente. Un mes sin noches abre el estado vacío
+  sin anunciar un recap nuevo ni guardar el visto.
+  Solo en debug, mantener pulsado `Recap` cuando ya está visto vuelve a marcar ese mes
+  como pendiente y permite probar el reflejo sin modificar el historial de sueño.
+  El resumen calcula el total, la cobertura y el promedio de las noches registradas; luego
+  muestra cuántas llegaron al objetivo vigente. Incluye la mejor racha cuando
+  existe. Con tres noches se muestran las horas medias de acostarse y despertar, calculadas
+  con media circular. El cierre muestra la noche más larga con al menos dos noches, salvo
+  que pueda comparar el promedio con el mes anterior: ambos meses requieren
+  al menos el 50 % de noches registradas y acceso a sus periodos completos.
+- El recap reutiliza la agrupación por día local de despertar, excluye sesiones abiertas y de
+  duración no positiva, y calcula las historias en el dispositivo con solo la fuente activa.
+  El mes abierto se mantiene si cambia la fecha mientras se está leyendo. No guarda una
+  copia de las historias. El límite aplicado al cargar Google Health viaja con
+  la lista: si recorta el periodo se indica que el recap es parcial, y si recorta solo el
+  periodo comparado se explica por qué falta la comparación. El acceso completo es
+  opcional y solo se pide desde la acción explícita `Allow full history`. Las historias
+  se recorren con `Previous` y `Next`, sin avance automático; la ilustración respeta
+  `Quitar animaciones`.
 - Debajo, una tarjeta tonal por sesión cerrada, de la más reciente a la más antigua,
   también dentro de un mismo día. En `Week` cada tarjeta tiene tres líneas: el día de
   despertar en una píldora (`Today`, `Yesterday`, `Tue, Oct 20` o con año si no es el año

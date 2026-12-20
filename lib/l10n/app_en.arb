@@ -4,6 +4,102 @@
   "apply": "Apply",
   "close": "Close",
   "retry": "Retry",
+  "recapMonthlyTitle": "Monthly recap",
+  "recapButtonLabel": "Recap",
+  "recapNewAction": "View new monthly recap",
+  "recapReplayAction": "Rewatch monthly recap",
+  "recapSource": "Source: {source}",
+  "@recapSource": {
+    "placeholders": {
+      "source": { "type": "String" }
+    }
+  },
+  "recapPartialTitle": "Partial recap",
+  "recapComparisonLimited": "The available history doesn’t cover the whole previous month.",
+  "recapStep": "{current} of {total}",
+  "@recapStep": {
+    "placeholders": {
+      "current": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "recapSpokenStep": "Story {step}: {title}",
+  "@recapSpokenStep": {
+    "placeholders": {
+      "step": { "type": "String" },
+      "title": { "type": "String" }
+    }
+  },
+  "recapPrevious": "Previous",
+  "recapNext": "Next",
+  "recapDone": "Done",
+  "recapEmptyTitle": "No nights available",
+  "recapEmptySupport": "There are no recorded nights in this period.",
+  "recapEmptyPartial": "There are no recorded nights in the part of this period Sleepy3 can read.",
+  "recapSummaryTitle": "Your sleep, in hours",
+  "recapCoverage": "{recorded} of {total} nights recorded",
+  "@recapCoverage": {
+    "placeholders": {
+      "recorded": { "type": "int" },
+      "total": { "type": "int" }
+    }
+  },
+  "recapNightlyAverage": "{duration} on average per recorded night",
+  "@recapNightlyAverage": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "recapGoalTitle": "Nights you hit your goal",
+  "recapGoalCount": "{met} of {recorded}",
+  "@recapGoalCount": {
+    "placeholders": {
+      "met": { "type": "int" },
+      "recorded": { "type": "int" }
+    }
+  },
+  "recapGoalSupport": "Your current goal is {duration} per night.",
+  "@recapGoalSupport": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "recapStreak": "{nights, plural, =1{Longest streak: 1 night} other{Longest streak: {nights} nights in a row}}",
+  "@recapStreak": {
+    "placeholders": {
+      "nights": { "type": "int" }
+    }
+  },
+  "recapRhythmTitle": "Your sleep rhythm",
+  "recapBedtimeValue": "Average bedtime: {time}",
+  "@recapBedtimeValue": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "recapWakeValue": "Average wake time: {time}",
+  "@recapWakeValue": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "recapComparisonTitle": "Compared with the month before",
+  "recapLess": "{duration} less",
+  "@recapLess": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "recapMore": "{duration} more",
+  "@recapMore": {
+    "placeholders": {
+      "duration": { "type": "String" }
+    }
+  },
+  "recapLessPerNight": "Less sleep per recorded night on average.",
+  "recapMorePerNight": "More sleep per recorded night on average.",
+  "recapSame": "About the same sleep per recorded night.",
+  "recapLongestTitle": "Your longest night",
   "delete": "Delete",
   "save": "Save",
   "allow": "Allow",

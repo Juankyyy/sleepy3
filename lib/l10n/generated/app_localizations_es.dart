@@ -22,6 +22,134 @@ class AppLocalizationsEs extends AppLocalizations {
   String get retry => 'Reintentar';
 
   @override
+  String get recapMonthlyTitle => 'Recap mensual';
+
+  @override
+  String get recapButtonLabel => 'Recap';
+
+  @override
+  String get recapNewAction => 'Ver el nuevo recap mensual';
+
+  @override
+  String get recapReplayAction => 'Volver a ver el recap mensual';
+
+  @override
+  String recapSource(String source) {
+    return 'Fuente: $source';
+  }
+
+  @override
+  String get recapPartialTitle => 'Recap parcial';
+
+  @override
+  String get recapComparisonLimited =>
+      'El historial disponible no cubre todo el mes anterior.';
+
+  @override
+  String recapStep(int current, int total) {
+    return '$current de $total';
+  }
+
+  @override
+  String recapSpokenStep(String step, String title) {
+    return 'Historia $step: $title';
+  }
+
+  @override
+  String get recapPrevious => 'Anterior';
+
+  @override
+  String get recapNext => 'Siguiente';
+
+  @override
+  String get recapDone => 'Listo';
+
+  @override
+  String get recapEmptyTitle => 'No hay noches disponibles';
+
+  @override
+  String get recapEmptySupport => 'No hay noches registradas en este periodo.';
+
+  @override
+  String get recapEmptyPartial =>
+      'No hay noches registradas en la parte del periodo que Sleepy3 puede leer.';
+
+  @override
+  String get recapSummaryTitle => 'Tu sueño en horas';
+
+  @override
+  String recapCoverage(int recorded, int total) {
+    return '$recorded de $total noches registradas';
+  }
+
+  @override
+  String recapNightlyAverage(String duration) {
+    return '$duration de media por noche registrada';
+  }
+
+  @override
+  String get recapGoalTitle => 'Noches en las que alcanzaste tu meta';
+
+  @override
+  String recapGoalCount(int met, int recorded) {
+    return '$met de $recorded';
+  }
+
+  @override
+  String recapGoalSupport(String duration) {
+    return 'Tu meta actual es dormir $duration por noche.';
+  }
+
+  @override
+  String recapStreak(int nights) {
+    String _temp0 = intl.Intl.pluralLogic(
+      nights,
+      locale: localeName,
+      other: 'Mejor racha: $nights noches seguidas',
+      one: 'Mejor racha: 1 noche',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recapRhythmTitle => 'Tu ritmo de sueño';
+
+  @override
+  String recapBedtimeValue(String time) {
+    return 'Hora media de dormir: $time';
+  }
+
+  @override
+  String recapWakeValue(String time) {
+    return 'Hora media de despertar: $time';
+  }
+
+  @override
+  String get recapComparisonTitle => 'Comparado con el mes anterior';
+
+  @override
+  String recapLess(String duration) {
+    return '$duration menos';
+  }
+
+  @override
+  String recapMore(String duration) {
+    return '$duration más';
+  }
+
+  @override
+  String get recapLessPerNight => 'Menos sueño por noche registrada, de media.';
+
+  @override
+  String get recapMorePerNight => 'Más sueño por noche registrada, de media.';
+
+  @override
+  String get recapSame => 'Casi la misma duración por noche registrada.';
+
+  @override
+  String get recapLongestTitle => 'Tu noche más larga';
+
+  @override
   String get delete => 'Eliminar';
 
   @override

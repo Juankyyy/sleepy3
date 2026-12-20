@@ -58,6 +58,7 @@ class SleepTrackingState {
     this.closedSessions = const [],
     this.historyStatus = SleepHistoryStatus.initial,
     this.historyError,
+    this.historyLimitedSince,
   });
 
   static const _unset = Object();
@@ -75,6 +76,9 @@ class SleepTrackingState {
   /// The exception that made [historyStatus] [SleepHistoryStatus.error].
   final Object? historyError;
 
+  /// The lower bound applied when the currently visible history was loaded.
+  final DateTime? historyLimitedSince;
+
   /// The most recently stored closed session, used for the session line.
   SleepSession? get lastSession =>
       closedSessions.isEmpty ? null : closedSessions.last;
@@ -88,6 +92,7 @@ class SleepTrackingState {
     List<SleepSession>? closedSessions,
     SleepHistoryStatus? historyStatus,
     Object? historyError = _unset,
+    Object? historyLimitedSince = _unset,
   }) {
     return SleepTrackingState(
       openSession: identical(openSession, _unset)
@@ -101,6 +106,9 @@ class SleepTrackingState {
       historyError: identical(historyError, _unset)
           ? this.historyError
           : historyError,
+      historyLimitedSince: identical(historyLimitedSince, _unset)
+          ? this.historyLimitedSince
+          : historyLimitedSince as DateTime?,
     );
   }
 }
@@ -133,6 +141,7 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
         closedSessions: const [],
         historyStatus: SleepHistoryStatus.loading,
         historyError: null,
+        historyLimitedSince: null,
       );
       _historyFuture = Future<void>.microtask(() async {
         await _loadHistory();
@@ -517,6 +526,7 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
         closedSessions: const [],
         historyStatus: SleepHistoryStatus.loading,
         historyError: null,
+        historyLimitedSince: null,
       );
     }
 
@@ -531,16 +541,17 @@ class SleepTrackingController extends Notifier<SleepTrackingState> {
       }
 
       final repository = ref.read(sleepHistoryRepositoryProvider);
-      final sessions = await repository.loadClosedSessions();
+      final history = await repository.loadHistory();
       if (!ref.mounted || !_history.isCurrent(generation)) return true;
       // A source switch invalidates the load; this is belt and braces for a
       // listener that has not run yet.
       if (ref.read(sleepDataSourceProvider) != source) return true;
 
       state = state.copyWith(
-        closedSessions: List.unmodifiable(sessions),
+        closedSessions: List.unmodifiable(history.sessions),
         historyStatus: SleepHistoryStatus.ready,
         historyError: null,
+        historyLimitedSince: history.limitedSince,
       );
       return true;
     } catch (error, stackTrace) {

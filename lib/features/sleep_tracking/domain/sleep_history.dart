@@ -165,13 +165,26 @@ SleepHistory buildSleepHistory({
       ? null
       : DateTime(today.year, today.month, today.day - (dayCount - 1));
 
+  return buildSleepHistoryWindow(
+    sessions: sessions,
+    start: start,
+    endExclusive: end,
+  );
+}
+
+/// Groups closed sessions by wake day within local calendar boundaries.
+SleepHistory buildSleepHistoryWindow({
+  required Iterable<SleepSession> sessions,
+  required DateTime? start,
+  required DateTime endExclusive,
+}) {
   final sessionsByDay = <DateTime, List<SleepSession>>{};
   for (final session in sessions) {
     final endedAt = session.endedAt;
     if (endedAt == null) continue;
 
     final localEnd = endedAt.toLocal();
-    if (!localEnd.isBefore(end)) continue;
+    if (!localEnd.isBefore(endExclusive)) continue;
     if (start != null && localEnd.isBefore(start)) continue;
 
     final day = DateTime(localEnd.year, localEnd.month, localEnd.day);

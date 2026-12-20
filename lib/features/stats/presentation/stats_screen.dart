@@ -28,7 +28,9 @@ import '../../sleep_tracking/presentation/widgets/sleep_history_status.dart';
 import '../application/stats_history_limited_provider.dart';
 import '../application/stats_range_controller.dart';
 import '../application/stats_summary_controller.dart';
+import '../domain/sleep_recap.dart';
 import 'advanced_stats_sheet.dart';
+import 'widgets/monthly_recap_button.dart';
 import 'widgets/session_editor.dart';
 import 'widgets/sleep_history_list.dart';
 import 'widgets/stats_range_selector.dart';
@@ -42,7 +44,9 @@ import 'widgets/stats_summary_panel.dart';
 /// with every metric, chart and insight lives in [AdvancedStatsSheet], one tap
 /// away, so the history stays near the first screen.
 class StatsScreen extends ConsumerStatefulWidget {
-  const StatsScreen({super.key});
+  const StatsScreen({super.key, this.isVisible = true});
+
+  final bool isVisible;
 
   @override
   ConsumerState<StatsScreen> createState() => _StatsScreenState();
@@ -188,6 +192,10 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
                               children: [
                                 _StatsHeader(
                                   openSession: state.openSession,
+                                  recapWindow: SleepRecapWindow.lastCompleted(
+                                    today,
+                                  ),
+                                  isStatsVisible: widget.isVisible,
                                   onAdvanced: insights.hasData
                                       ? () {
                                           unawaited(
@@ -244,20 +252,20 @@ class _StatsScreenState extends ConsumerState<StatsScreen>
                                       ),
                                     ),
                                   ],
-                                  if (history.hasData) ...[
-                                    const SizedBox(height: 24),
-                                    Semantics(
-                                      header: true,
-                                      child: Text(
-                                        l10n.history,
-                                        style: theme
-                                            .typography
-                                            .emphasized
-                                            .titleMedium
-                                            .copyWith(color: scheme.onSurface),
-                                      ),
+                                ],
+                                if (history.hasData) ...[
+                                  const SizedBox(height: 24),
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      l10n.history,
+                                      style: theme
+                                          .typography
+                                          .emphasized
+                                          .titleMedium
+                                          .copyWith(color: scheme.onSurface),
                                     ),
-                                  ],
+                                  ),
                                 ],
                               ],
                             ),
@@ -565,13 +573,19 @@ class _ShowAllButton extends StatelessWidget {
   }
 }
 
-/// Screen title, the advanced-stats action and, while a session is open, a
-/// short explanation of why that night is not in the closed-session summary
-/// yet.
+/// Screen title, the recap and advanced-stats actions, and a note explaining
+/// why an open session is not in the closed-session summary yet.
 class _StatsHeader extends StatelessWidget {
-  const _StatsHeader({required this.openSession, this.onAdvanced});
+  const _StatsHeader({
+    required this.openSession,
+    this.recapWindow,
+    this.isStatsVisible = false,
+    this.onAdvanced,
+  });
 
   final SleepSession? openSession;
+  final SleepRecapWindow? recapWindow;
+  final bool isStatsVisible;
 
   /// Opens the advanced dashboard; when null the header action is hidden.
   final VoidCallback? onAdvanced;
@@ -596,44 +610,49 @@ class _StatsHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          spacing: 12,
+          overflowAlignment: OverflowBarAlignment.end,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.statsTitle,
-                      style: Sleepy3Theme.brandTitle(
-                        theme.typography.emphasized.headlineMedium,
-                      ).copyWith(color: scheme.onSurface),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    supporting,
-                    style: theme.typography.baseline.bodyMedium.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.statsTitle,
+                style: Sleepy3Theme.brandTitle(
+                  theme.typography.emphasized.headlineMedium,
+                ).copyWith(color: scheme.onSurface),
               ),
             ),
-            if (action != null) ...[
-              // 12dp separates the title block from the header action.
-              const SizedBox(width: 12),
-              M3EIconButton(
-                key: const Key('advanced-stats-button'),
-                variant: M3EIconButtonVariant.tonal,
-                tooltip: l10n.advancedStatsAction,
-                onPressed: action,
-                icon: const Icon(M3EIcons.insights_outlined),
+            if (recapWindow != null || action != null)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (recapWindow case final window?)
+                    MonthlyRecapButton(
+                      window: window,
+                      isStatsVisible: isStatsVisible,
+                    ),
+                  if (recapWindow != null && action != null)
+                    const SizedBox(width: 16),
+                  if (action != null)
+                    M3EIconButton(
+                      key: const Key('advanced-stats-button'),
+                      variant: M3EIconButtonVariant.tonal,
+                      tooltip: l10n.advancedStatsAction,
+                      onPressed: action,
+                      icon: const Icon(M3EIcons.insights_outlined),
+                    ),
+                ],
               ),
-            ],
           ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          supporting,
+          style: theme.typography.baseline.bodyMedium.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
         // 24dp separates the header from the pending banner, matching the gap
         // used before the range selector.

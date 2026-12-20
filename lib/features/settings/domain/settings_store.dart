@@ -53,6 +53,11 @@ abstract interface class SettingsStore {
 
   Future<void> saveStatsSummaryOption(StatsSummaryOption option);
 
+  /// Whether the recap for the given local calendar month (YYYY-MM) was seen.
+  Future<bool> loadMonthlyRecapSeen(String month);
+
+  Future<void> saveMonthlyRecapSeen(String month, bool seen);
+
   /// The nightly goal used by Home and Stats, defaulting to
   /// [defaultSleepGoal].
   Future<Duration> loadSleepGoal();

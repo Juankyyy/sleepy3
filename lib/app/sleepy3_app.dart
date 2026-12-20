@@ -9,7 +9,6 @@ import '../core/notifications/local_notifications.dart';
 import '../core/notifications/notification_providers.dart';
 import '../core/startup/startup_providers.dart';
 import '../core/theme/sleepy3_theme.dart';
-import '../features/health/application/health_history_permission_controller.dart';
 import '../features/health/application/health_sync_controller.dart';
 import '../features/health/application/sleep_data_source_controller.dart';
 import '../features/health/domain/sleep_data_source.dart';
@@ -146,18 +145,16 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
         );
   }
 
-  /// Retries failed Health Connect uploads when the app opens or comes back.
-  ///
-  /// Local mode only retries updates of sessions that already exist in Health
-  /// Connect; it never uploads a new local session automatically. Google
-  /// Health mode also re-reads the history permission, because the user can
-  /// change it in Health Connect settings while the app is in the background.
   /// Starts the once-per-launch GitHub release check after the splash.
   Future<void> _checkForUpdates() async {
     if (!mounted) return;
     await ref.read(appUpdateControllerProvider.notifier).checkOnLaunch();
   }
 
+  /// Revalidates Google Health history and retries failed uploads.
+  ///
+  /// Local mode only retries updates of sessions that already exist in Health
+  /// Connect; it never uploads a new local session automatically.
   Future<void> _retryPendingUploads() async {
     if (!mounted) return;
 
@@ -167,12 +164,11 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
       return;
     }
 
-    final history = ref.read(healthHistoryPermissionProvider.notifier);
-    final previousHistoryAccess = ref.read(healthHistoryPermissionProvider);
-    await history.refresh();
+    final tracking = ref.read(sleepTrackingControllerProvider.notifier);
+    // Drop cached rows before awaiting the platform: either sleep permission
+    // can change while the app is in the background.
+    await tracking.reloadHistory();
     if (!mounted) return;
-    final historyAccessChanged =
-        ref.read(healthHistoryPermissionProvider) != previousHistoryAccess;
 
     final result = await sync.retryPending();
     if (!mounted) return;
@@ -181,16 +177,13 @@ class _Sleepy3AppState extends ConsumerState<Sleepy3App>
       // Nothing to upload; still refresh the status because the connection
       // state can change while the app is in the background.
       await sync.refresh();
-      if (historyAccessChanged) {
-        await ref
-            .read(sleepTrackingControllerProvider.notifier)
-            .reloadHistory();
-      }
       return;
     }
 
     // A retry changes what Health Connect contains.
-    await ref.read(sleepTrackingControllerProvider.notifier).reloadHistory();
+    if (ref.read(sleepDataSourceProvider) == SleepDataSource.healthConnect) {
+      await tracking.reloadHistory();
+    }
   }
 
   @override

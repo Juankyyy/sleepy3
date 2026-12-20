@@ -122,6 +122,198 @@ abstract class AppLocalizations {
   /// **'Retry'**
   String get retry;
 
+  /// No description provided for @recapMonthlyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly recap'**
+  String get recapMonthlyTitle;
+
+  /// No description provided for @recapButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recap'**
+  String get recapButtonLabel;
+
+  /// No description provided for @recapNewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View new monthly recap'**
+  String get recapNewAction;
+
+  /// No description provided for @recapReplayAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewatch monthly recap'**
+  String get recapReplayAction;
+
+  /// No description provided for @recapSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String recapSource(String source);
+
+  /// No description provided for @recapPartialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial recap'**
+  String get recapPartialTitle;
+
+  /// No description provided for @recapComparisonLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The available history doesn’t cover the whole previous month.'**
+  String get recapComparisonLimited;
+
+  /// No description provided for @recapStep.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} of {total}'**
+  String recapStep(int current, int total);
+
+  /// No description provided for @recapSpokenStep.
+  ///
+  /// In en, this message translates to:
+  /// **'Story {step}: {title}'**
+  String recapSpokenStep(String step, String title);
+
+  /// No description provided for @recapPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get recapPrevious;
+
+  /// No description provided for @recapNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get recapNext;
+
+  /// No description provided for @recapDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get recapDone;
+
+  /// No description provided for @recapEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No nights available'**
+  String get recapEmptyTitle;
+
+  /// No description provided for @recapEmptySupport.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no recorded nights in this period.'**
+  String get recapEmptySupport;
+
+  /// No description provided for @recapEmptyPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no recorded nights in the part of this period Sleepy3 can read.'**
+  String get recapEmptyPartial;
+
+  /// No description provided for @recapSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sleep, in hours'**
+  String get recapSummaryTitle;
+
+  /// No description provided for @recapCoverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{recorded} of {total} nights recorded'**
+  String recapCoverage(int recorded, int total);
+
+  /// No description provided for @recapNightlyAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} on average per recorded night'**
+  String recapNightlyAverage(String duration);
+
+  /// No description provided for @recapGoalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nights you hit your goal'**
+  String get recapGoalTitle;
+
+  /// No description provided for @recapGoalCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{met} of {recorded}'**
+  String recapGoalCount(int met, int recorded);
+
+  /// No description provided for @recapGoalSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Your current goal is {duration} per night.'**
+  String recapGoalSupport(String duration);
+
+  /// No description provided for @recapStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'{nights, plural, =1{Longest streak: 1 night} other{Longest streak: {nights} nights in a row}}'**
+  String recapStreak(int nights);
+
+  /// No description provided for @recapRhythmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sleep rhythm'**
+  String get recapRhythmTitle;
+
+  /// No description provided for @recapBedtimeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Average bedtime: {time}'**
+  String recapBedtimeValue(String time);
+
+  /// No description provided for @recapWakeValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Average wake time: {time}'**
+  String recapWakeValue(String time);
+
+  /// No description provided for @recapComparisonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compared with the month before'**
+  String get recapComparisonTitle;
+
+  /// No description provided for @recapLess.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} less'**
+  String recapLess(String duration);
+
+  /// No description provided for @recapMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{duration} more'**
+  String recapMore(String duration);
+
+  /// No description provided for @recapLessPerNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Less sleep per recorded night on average.'**
+  String get recapLessPerNight;
+
+  /// No description provided for @recapMorePerNight.
+  ///
+  /// In en, this message translates to:
+  /// **'More sleep per recorded night on average.'**
+  String get recapMorePerNight;
+
+  /// No description provided for @recapSame.
+  ///
+  /// In en, this message translates to:
+  /// **'About the same sleep per recorded night.'**
+  String get recapSame;
+
+  /// No description provided for @recapLongestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your longest night'**
+  String get recapLongestTitle;
+
   /// No description provided for @delete.
   ///
   /// In en, this message translates to:
